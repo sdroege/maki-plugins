@@ -24,7 +24,12 @@ drops an id the API no longer lists and overlays the live figures of
   by default, so every row spells its own `thinking_fields` ladder: off sends
   `reasoning_effort = "none"`, each named level sends itself, and a mode the
   row leaves out sends no field at all, leaving GreenPT's own default in
-  charge.
+  charge. Probes against the endpoint (2026-12-05) confirmed every row's
+  ladder and caught two quirks the rows spell out in their comments: the
+  GLM-5.3 pair accepts `"none"` but still auto-reasons much of the time, so
+  off there is best-effort, and minimax-m3 answers `"minimal"` exactly like
+  `"none"`. `xhigh` and `max` are rejected by every listed model with a 400
+  that names its accepted set, so no valid ladder needs them.
 
 ## Keeping the table current
 
@@ -46,7 +51,9 @@ or price changes:
 - What `GET /v1/models` answers: https://docs.greenpt.ai/models
 - What `GET /v1/pricing` answers: https://docs.greenpt.ai/regions
 - Which `reasoning_effort` values each model accepts, and which reject
-  `"none"`: https://docs.greenpt.ai/reasoning
+  `"none"`: https://docs.greenpt.ai/reasoning. A rejected value's 400 names
+  the accepted set, so the page can be checked against the endpoint with one
+  call per model.
 - Token pricing overview: https://docs.greenpt.ai/pricing
 
 The "Model changes" list is the place to start: newest first, it tracks every

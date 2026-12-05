@@ -122,6 +122,14 @@ end
 -- copy, and is the only table maki ever sees.
 local MODELS = {
   {
+    -- "none" is unreliable on GLM-5.3: GreenPT accepts it, but every
+    -- trivial-prompt probe still spent 150-210 tokens on visible
+    -- reasoning_content, and neither chat_template_kwargs nor any other body
+    -- field disabled that reliably. The level strings measured
+    -- indistinguishable from each other, like the /reasoning page already
+    -- says of glm-5.2. The ladder stays the documented one (their "none"
+    -- measures 0 there), but off on this pair is best-effort until GreenPT's
+    -- serving starts honouring it.
     prefixes = { "glm-5.3" },
     tier = "strong",
     context_window = 1000000,
@@ -153,6 +161,8 @@ local MODELS = {
     thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
   },
   {
+    -- Same serving behaviour as glm-5.3 above: "none" is accepted but the
+    -- model still auto-reasons much of the time, so off here is best-effort.
     prefixes = { "glm-5.3-flash" },
     tier = "medium",
     context_window = 1000000,
@@ -162,6 +172,9 @@ local MODELS = {
     thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
   },
   {
+    -- "minimal" measures exactly like "none" here (zero reasoning tokens on
+    -- both), so the lowest rung that actually thinks is low; from there the
+    -- levels scale cleanly.
     prefixes = { "minimax-m3" },
     tier = "medium",
     context_window = 1000000,
