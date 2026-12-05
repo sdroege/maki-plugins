@@ -71,7 +71,11 @@ local MODELS = {
     -- The co-op's default model. Serves the 1017 snapshot since 2026-11-16
     -- (GreenPT dropped the base release) under the same id, so only the rate
     -- moved: GreenPT's 1017 list of 0.36/1.45/0.04 EUR at the config's pin,
-    -- FX 1.0975 (ECB 2026-11-26).
+    -- FX 1.0975 (ECB 2026-11-26). Never add rungs above high: GreenPT rejects
+    -- xhigh and max, and the gateway's fallback chain turns that rejection
+    -- into a silent serve of tinfoil/deepseek-v4-1-flash, with only the
+    -- x-litellm-model-group header admitting the switch. Every declared rung
+    -- is served by GreenPT itself (probe-verified 2026-12-05).
     prefixes = { "greenpt/deepseek-v4.1-flash" },
     tier = "medium",
     context_window = 1000000,
@@ -81,13 +85,22 @@ local MODELS = {
     thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
   },
   {
+    -- Tinfoil's DeepSeek V4.1 dialect is none, low, high, xhigh and max; its
+    -- own 400 names the set. Sending "minimal" is refused, and "medium" is
+    -- the trap that forced this ladder: the gateway treats the refusal as a
+    -- primary failure and silently serves tinfoil/gpt-oss-120b, billing it at
+    -- gpt-oss rates with only the x-litellm-model-group header admitting the
+    -- switch. The integer budgets Tinfoil also documents never reach it
+    -- (LiteLLM's schema refuses them first). Maki clamps the undeclared
+    -- minimal and medium to low, so every picker level deploys a rung
+    -- Tinfoil serves itself (all five probe-verified 2026-12-05).
     prefixes = { "tinfoil/deepseek-v4-1-flash" },
     tier = "medium",
     context_window = 1000000,
     supports_thinking = true,
     supports_vision = true,
     pricing = { input = 0.65, output = 1.45, cache_write = 0.0, cache_read = 0.13 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    thinking_fields = efforts("off", "low", "high", "xhigh", "max"),
   },
   {
     prefixes = { "greenpt/glm-5.3" },
@@ -143,20 +156,33 @@ local MODELS = {
     -- vision and tool calling. Context is the co-op's measured 262K; the
     -- LiteLLM config still declares Regolo's catalogued 60K, which the
     -- gateway demonstrably exceeds (docs commit 808e5450, 2026-11-13).
+    -- Hybrid thinking, off by default, with "none" switching it off after an
+    -- earlier ask. All level strings answer (the regolo groups carry no
+    -- fallback chain, so nothing silently reroutes), but repeated probes
+    -- measured them wildly uneven run to run, so this ladder is really an
+    -- on/off control in the standard rungs.
     prefixes = { "regolo/mistral-small-4-119b" },
     tier = "medium",
     context_window = 262144,
     supports_vision = true,
+    supports_thinking = true,
     pricing = { input = 0.2195, output = 0.76825, cache_write = 0.0, cache_read = 0.0 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
   },
   {
     -- Added 2026-11-13. Dense multimodal Gemma 4 (31B) with native function
     -- calling. Context is the co-op's measured 262K, not the config's 100K.
+    -- Hybrid thinking, off by default, with "none" switching it off after an
+    -- earlier ask. All level strings answer, but repeated probes measured
+    -- them flat within noise, so like mistral-small-4-119b this ladder is
+    -- really an on/off control in the standard rungs.
     prefixes = { "regolo/gemma4-31b" },
     tier = "medium",
     context_window = 262144,
     supports_vision = true,
+    supports_thinking = true,
     pricing = { input = 0.439, output = 0.6585, cache_write = 0.0, cache_read = 0.0 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
   },
   {
     -- Reasons whether asked or not and accepts no "none", so off clamps to

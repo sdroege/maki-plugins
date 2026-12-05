@@ -23,10 +23,20 @@ renewable energy (GreenPT) or publicly developed sovereign models
 - Thinking uses the standard `reasoning_effort` spelling, with each row
   spelling its own `thinking_fields` ladder: off sends `reasoning_effort =
   "none"` where the model accepts it, each named level sends itself, and a
-  mode the row leaves out sends no field at all. glm-5.3, glm-5.3-flash and
-  deepseek-v4.1-flash can switch thinking off. gpt-oss-120b reasons whether
-  asked or not and accepts no `none`, so off clamps to `low`, the lowest rung
-  of its ladder.
+  mode the row leaves out sends no field at all. The DeepSeek rows,
+  gemma4-31b and mistral-small-4-119b switch thinking off with `"none"`, and
+  both regolo thinking rows also leave it off when the level is omitted. The
+  GLM rows accept
+  `"none"` but their model still auto-reasons much of the time, so off there
+  is best-effort. gpt-oss-120b reasons whether asked or not and accepts no
+  `"none"`, so off clamps to `low`, the lowest rung of its ladder. The two
+  deepseek rows are the only groups the gateway's config gives fallback
+  chains, and a primary 400 triggers one, so each ladder carries only values
+  its own upstream serves: greenpt's stops at `high` (`xhigh` and `max` would
+  reroute to Tinfoil's DeepSeek), Tinfoil's spells `none`, `low`, `high`,
+  `xhigh` and `max` (its `"minimal"` is refused and its `"medium"` would
+  reroute to gpt-oss-120b). A level a row does not spell clamps to the
+  nearest declared one, so maki never sends either trap.
 
 ## Install
 
@@ -160,11 +170,14 @@ co-op's sources are the last word.
 Reasoning values come from the upstream provider's docs, not the co-op's:
 GreenPT spells what each model accepts at
 https://docs.greenpt.ai/reasoning, and the tinfoil rows mirror those values
-for the same models, since Tinfoil publishes none of its own. And never
-declare an `openai.thinking` dialect for the slug: a declared dialect
-replaces the per-row `thinking_fields` wholesale, and the `standard` one
-omits the field on off, which leaves a reason-by-default model thinking
-after the user asked for off.
+for the same models. The one dialect nobody publishes is
+Tinfoil's deepseek-v4-1-flash, which is read off Tinfoil's own 400 message:
+it names the accepted values plus an integer budget form the gateway's
+schema refuses before Tinfoil sees it. And never declare an
+`openai.thinking` dialect for the slug: a declared dialect replaces the
+per-row `thinking_fields` wholesale, and the `standard` one omits the field
+on off, which leaves a reason-by-default model thinking after the user
+asked for off.
 
 Ids outside the table stay hidden from the picker: `list_models` filters
 anything the table does not list, which also keeps the whisper and voxtral
