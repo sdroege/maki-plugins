@@ -122,11 +122,40 @@ local MODELS = {
     thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
   },
   {
+    -- Added 2026-12-06. Thinking Machines Lab's multimodal MoE (594B total /
+    -- 17B active) inside the TEE, with image input and tool calling; Tinfoil
+    -- marks it experimental. The 512K window is Tinfoil's published figure,
+    -- not yet probed. Its catalog spells the full ladder, off..max, re-tested
+    -- against the gateway 2026-12-06 (models.md), and unlike the Tinfoil
+    -- DeepSeek neither "minimal" nor "medium" is refused here.
+    prefixes = { "tinfoil/inkling-2-small" },
+    tier = "medium",
+    context_window = 524288,
+    supports_thinking = true,
+    supports_vision = true,
+    pricing = { input = 0.30, output = 1.00, cache_write = 0.0, cache_read = 0.03 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
+  },
+  {
     prefixes = { "greenpt/glm-5.3-flash" },
     tier = "medium",
     context_window = 1000000,
     supports_thinking = true,
     pricing = { input = 0.120725, output = 0.4829, cache_write = 0.0, cache_read = 0.024145 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+  },
+  {
+    -- Added 2026-12-06. Moonshot's native multimodal agentic model, with tool
+    -- calling and configurable effort; premium-priced, the heaviest per-token
+    -- chat model on the gateway. The 1M window is GreenPT's published figure,
+    -- not yet probed. Dollar rates are the co-op's: EUR 3.30 / 16.50 / 0.825
+    -- at the config's pin, FX 1.0975 (ECB 2026-11-26).
+    prefixes = { "greenpt/kimi-k3.1-pro" },
+    tier = "strong",
+    context_window = 1000000,
+    supports_thinking = true,
+    supports_vision = true,
+    pricing = { input = 3.62175, output = 18.10875, cache_write = 0.0, cache_read = 0.9054375 },
     thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
   },
   {

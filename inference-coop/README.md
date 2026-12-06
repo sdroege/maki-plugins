@@ -14,7 +14,7 @@ renewable energy (GreenPT) or publicly developed sovereign models
 
 - The `inference-coop` provider: its models become
   `inference-coop/<provider>/<model>` in `/model` and the picker.
-- Curated rows for the 10 chat models, with context windows, vision support
+- Curated rows for the 12 chat models, with context windows, vision support
   and thinking ladders, and prices read live from the co-op's gateway
   (the rows' own rates are the fallback when it does not answer).
 - `/usage` from the co-op's own meter: the allowance window you are in, what
