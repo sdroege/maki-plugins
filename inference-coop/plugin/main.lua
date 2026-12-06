@@ -165,7 +165,7 @@ local MODELS = {
     -- 30K input, which the gateway demonstrably exceeds. Prices are the
     -- co-op's dollar rates (Regolo's EUR list at the config's pin, 1.0975).
     prefixes = { "regolo/apertus-70b" },
-    tier = "medium",
+    tier = "weak",
     context_window = 262144,
     supports_vision = true,
     pricing = { input = 1.0975, output = 3.7315, cache_write = 0.0, cache_read = 0.0 },
@@ -191,7 +191,7 @@ local MODELS = {
     -- measured them wildly uneven run to run, so this ladder is really an
     -- on/off control in the standard rungs.
     prefixes = { "regolo/mistral-small-4-119b" },
-    tier = "medium",
+    tier = "weak",
     context_window = 262144,
     supports_vision = true,
     supports_thinking = true,
@@ -206,7 +206,7 @@ local MODELS = {
     -- them flat within noise, so like mistral-small-4-119b this ladder is
     -- really an on/off control in the standard rungs.
     prefixes = { "regolo/gemma4-31b" },
-    tier = "medium",
+    tier = "weak",
     context_window = 262144,
     supports_vision = true,
     supports_thinking = true,
