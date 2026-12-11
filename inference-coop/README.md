@@ -26,17 +26,17 @@ renewable energy (GreenPT) or publicly developed sovereign models
   mode the row leaves out sends no field at all. The DeepSeek rows,
   gemma4-31b and mistral-small-4-119b switch thinking off with `"none"`, and
   both regolo thinking rows also leave it off when the level is omitted. The
-  GLM rows accept
-  `"none"` but their model still auto-reasons much of the time, so off there
-  is best-effort. gpt-oss-120b reasons whether asked or not and accepts no
-  `"none"`, so off clamps to `low`, the lowest rung of its ladder. The two
-  deepseek rows are the only groups the gateway's config gives fallback
-  chains, and a primary 400 triggers one, so each ladder carries only values
-  its own upstream serves: greenpt's stops at `high` (`xhigh` and `max` would
-  reroute to Tinfoil's DeepSeek), Tinfoil's spells `none`, `low`, `high`,
-  `xhigh` and `max` (its `"minimal"` is refused and its `"medium"` would
-  reroute to gpt-oss-120b). A level a row does not spell clamps to the
-  nearest declared one, so maki never sends either trap.
+  GLM rows accept `"none"` but their model still auto-reasons much of the
+  time, so off there is best-effort. gpt-oss-120b reasons whether asked or
+  not and accepts no `"none"`, so off clamps to `low`, the lowest rung of its
+  ladder. Every ladder carries only values its own upstream serves, and a
+  level a row does not spell clamps to the nearest declared one, so maki
+  never sends a refusal - meaningful because since support#69 the gateway
+  propagates a provider's refusal to the caller as a raw 400 instead of
+  rerouting to the fallback chain. Probed 2026-12-11: tinfoil/glm-5.3
+  answers from its own group on every level string up to `max`, wider than
+  the low/high/max its catalog declares, so its row carries the full ladder
+  and is the only GLM-5.3 with a `max` rung (GreenPT's copy refuses it).
 
 ## Install
 
@@ -96,10 +96,10 @@ root, reachable with a member key but documented nowhere, so it could be
 closed without notice) and maki lets a discovered price outrank a row's. The
 gateway meters each call at exactly those figures, EUR-quoted providers
 included at the ECB daily rate, so a session prices at real co-op spend.
-What follows is therefore about the fallback rates: the last-committed
-figures that stand in when the route answers nothing or the gateway is
-unreachable. Keep them at the config's committed numbers so the fallback
-stays honest.
+What follows is therefore about the fallback rates: the last figures that
+stand in when the route answers nothing or the gateway is unreachable. Keep
+them at what `/model/info` serves (the EUR lists at the ECB daily rate the
+gateway booted with) so the fallback and the live overlay agree.
 
 The curated table covers the co-op's chat models. Check these when the co-op
 adds models or rates change:
@@ -146,14 +146,19 @@ the rate now and agree with the row). GreenPT and Regolo quote EUR, and those
 list prices live in the config repo's eur_prices.json - the only source of
 those numbers. The config's dollar fields for them are generated: fx_sync.py
 converts the EUR list at the ECB daily reference rate at every boot, and the
-config carries a pinned generated figure as a fallback, named in its header
-(FX_FALLBACK_USD, 1.0975 = ECB 2026-11-26). Before 2026-11-26 the co-op
-instead converted at a fixed policy rate, FX 1.16, and a header that still
-said so sat over numbers the boot sync had already moved. So greenpt/* and
-regolo/* rows sit a little above the EUR figure on the provider's own page
-(the EUR list for greenpt/glm-5.3 is 1.10/4.40/0.275, the row and the config
-both say 1.20725/4.829/0.3018125, the pin times the list) and track the ECB
-rate with some lag, the pin being the last generated figure committed.
+gateway serves the synced figures over `/model/info` (1.0855 = ECB
+2026-12-10 at the 2026-12-11 audit). The config also carries a pinned
+generated figure as a fallback for a boot without the feed, named in its
+header (FX_FALLBACK_USD, 1.0975 = ECB 2026-11-26), so it trails the served
+rate between their re-pins. Before 2026-11-26 the co-op instead converted at
+a fixed policy rate, FX 1.16, and a header that still said so sat over
+numbers the boot sync had already moved. So greenpt/* and regolo/* rows sit
+a little above the EUR figure on the provider's own page (the EUR list for
+greenpt/glm-5.3 is 1.10/4.40/0.275, and the row says 1.19405/4.7762/0.2985125,
+the served ECB rate times the list, restated when it moves: 1.0975 went to
+1.0855 on 2026-12-11 after the gateway had served it since 2026-12-10) and
+track the ECB rate with some lag - the row pin being whatever `/model/info`
+serves on audit day.
 Copying a provider's EUR numerals into a row under-states co-op spend by the
 FX gap, which is the same mistake the co-op's own config header warns its
 operators against. Tinfoil quotes dollars, so tinfoil/* rows match its list
