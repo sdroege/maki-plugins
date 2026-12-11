@@ -59,7 +59,7 @@ end
 -- rows registered at startup carry. Refresh it on a table sync, where the
 -- cost lines make a drift visible.
 -- https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A
-local EUR_TO_USD = 1.0975
+local EUR_TO_USD = 1.0855 -- ECB daily reference, observation 2026-12-10
 
 -- The rate rides the first value of the one observation of the one series the
 -- query asks for. Nil on any surprise, so a chatty feed cannot crash a
