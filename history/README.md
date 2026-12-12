@@ -56,6 +56,6 @@ details.
 exactly the price of the `agent.compact.before` layer: `agent`,
 `session_read` and `session_write`.
 
-## Tests
+## Development
 
-`sh tests/run.sh` (luajit only).
+Development notes live in [DEVELOPMENT.md](DEVELOPMENT.md).

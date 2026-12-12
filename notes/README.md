@@ -19,7 +19,7 @@ For cross-session, project-scoped notes use the built-in `memory` tool.
   subagent calling it compacts its own conversation.
 - A `context_usage` tool reporting the calling agent's own context: tokens in
   use, window size, percentage. A subagent sees its own window, never the
-  parent's. Pairs with `compact`. Needs maki newer than 0.7.4, and is skipped
+  parent's. Pairs with `compact`. Needs maki 0.7.5 or later, and is skipped
   silently on older hosts.
 - A `TurnComplete` listener that nudges the model to save important state to
   `notes` as the context window fills, at 40%, 60%, and 80% of the window
@@ -34,30 +34,22 @@ For cross-session, project-scoped notes use the built-in `memory` tool.
 - An `agent.compact.before` layer that gives every automatic compaction one
   turn: the ask defers with a nudge to save notes, delivered as the model's
   next message, and the ask after that turn runs with a read-back naming the
-  surviving notes attached to the message the agent resumes with. The same
-  verdict adds the note filenames to the compaction summary's instructions,
-  computed at the compaction moment so they are never stale. The host caps
-  the defer to one per compaction, so the layer keeps no state. A manual
-  `/compact` and an overflow recovery are obeyed at once, only read back. The
-  summary alone is passive text the model can skim past. The read-back is a
-  fresh message that names the files, which is what makes it actually happen.
-  Subagent runs ride the same hook, so the save turn and read-back work
-  without ever addressing them.
+  surviving notes. The same verdict adds the note filenames to the
+  compaction summary's instructions, computed at the compaction moment so
+  they are never stale. The host caps the defer to one per compaction, so
+  the layer keeps no state. A manual `/compact` or an overflow recovery is
+  obeyed at once, only read back. The summary alone is passive text the
+  model can skim past; the read-back is a fresh message naming the files,
+  which is what makes it actually happen. Subagent runs ride the same hook,
+  so the save turn and read-back work without ever addressing them.
 - `/notes`: a picker over the current session's notes. Enter opens a file
   in `$EDITOR`, Ctrl+D deletes.
 
 ## Install
 
-Requires maki 0.7.2 or newer. The `context_usage` tool and its prompt
-hint need maki newer than 0.7.4, the line that provides `ctx:context_usage()`
-including its `0.7.5-dev` builds; older hosts load the plugin without
-them.
-
-> **Note:** the `defer` verdict of `agent.compact.before`, the `task`
-> option of `maki.session.notify`, `maki.session.request_compact`, and
-> `ctx:context_usage()` (maki 0.7.5) are not released upstream yet. Build
-> maki from the [`dev` branch](https://github.com/sdroege/maki/tree/dev)
-> for now. Everything else this plugin uses is upstream.
+Requires maki 0.7.2 or newer. The `context_usage` tool and its prompt hint
+need maki 0.7.5 or later (0.7.5-dev builds count); older hosts load the
+plugin without them.
 
 Clone the repository and symlink this plugin into maki's package directory:
 
@@ -98,6 +90,6 @@ picker. `agent`, `session_read` and `session_write` are the price of the
 session with a `notify` observation and asking for a compaction both cost
 the same.
 
-## Tests
+## Development
 
-`sh tests/run.sh` (luajit only).
+Development notes live in [DEVELOPMENT.md](DEVELOPMENT.md).

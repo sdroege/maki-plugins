@@ -6,6 +6,9 @@ run = true
 # this plugin's layer is weighed on each of those calls. Without fs_write the
 # layer would be skipped with a warning on every edit/write prompt.
 fs_write = true
+# A layer sees conversation content both ways: the call it filters and the
+# text the model gets back. The host prices that as session_read +
+# session_write on every tool layer, prompt layers included.
 session_read = true
 session_write = true
 # The tool.webfetch.input layer pays the authority of the call it steers,
