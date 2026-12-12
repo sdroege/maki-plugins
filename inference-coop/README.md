@@ -26,17 +26,18 @@ renewable energy (GreenPT) or publicly developed sovereign models
   mode the row leaves out sends no field at all. The DeepSeek rows,
   gemma4-31b and mistral-small-4-119b switch thinking off with `"none"`, and
   both regolo thinking rows also leave it off when the level is omitted. The
-  GLM rows accept `"none"` but their model still auto-reasons much of the
-  time, so off there is best-effort. gpt-oss-120b reasons whether asked or
+  greenpt GLM rows accept `"none"` but their model still auto-reasons much of
+  the time, so off there is best-effort. gpt-oss-120b reasons whether asked or
   not and accepts no `"none"`, so off clamps to `low`, the lowest rung of its
   ladder. Every ladder carries only values its own upstream serves, and a
   level a row does not spell clamps to the nearest declared one, so maki
   never sends a refusal - meaningful because since support#69 the gateway
   propagates a provider's refusal to the caller as a raw 400 instead of
-  rerouting to the fallback chain. Probed 2026-12-11: tinfoil/glm-5.3
-  answers from its own group on every level string up to `max`, wider than
-  the low/high/max its catalog declares, so its row carries the full ladder
-  and is the only GLM-5.3 with a `max` rung (GreenPT's copy refuses it).
+  rerouting to the fallback chain. tinfoil/glm-5.3 is the looser kind: its
+  endpoint accepts the whole OpenAI-style enum without documenting what the
+  undeclared values mean (the co-op measured no ordering; litellm#12), so
+  its row spells only the declared `low`, `high` and `max`, and off,
+  minimal and medium clamp to `low` while xhigh clamps to `high`.
 
 ## Install
 

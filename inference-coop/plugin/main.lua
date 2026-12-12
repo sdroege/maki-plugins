@@ -116,19 +116,18 @@ local MODELS = {
   {
     -- Text-only: models.md shows no vision and the LiteLLM config spells
     -- "Text-only (no vision)". Replaced tinfoil/glm-5-3-flash, which
-    -- Tinfoil deprecated 2026-10-09. Probed 2026-12-11: the serving answers
-    -- from its own group on every level string up to max, wider than the
-    -- low/high/max Tinfoil's catalog and the co-op's config declare. Like
-    -- GreenPT's GLM-5.3 the rungs measure indistinguishable and "none" still
-    -- auto-reasons, so off is best-effort; the extra rungs exist because max
-    -- is the one GreenPT's copy refuses, making this the only GLM-5.3 row
-    -- with it.
+    -- Tinfoil deprecated 2026-10-09. The endpoint also answers 200 to the
+    -- wider OpenAI-style enum, but its proxy validates the generic set, not
+    -- the model's own ladder; the co-op measured no ordering in the
+    -- undeclared values (litellm#12), so the row spells the declared rungs
+    -- only: low, high, max, what Tinfoil's catalog says and the gateway
+    -- advertises. off, minimal and medium clamp to low, xhigh to high.
     prefixes = { "tinfoil/glm-5.3" },
     tier = "strong",
     context_window = 1000000,
     supports_thinking = true,
     pricing = { input = 1.80, output = 5.75, cache_write = 0.0, cache_read = 0.45 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
+    thinking_fields = efforts("low", "high", "max"),
   },
   {
     -- Added 2026-12-06. Thinking Machines Lab's multimodal MoE (594B total /
