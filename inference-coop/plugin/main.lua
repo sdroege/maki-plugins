@@ -27,6 +27,18 @@ local TEAM_INFO_PATH = "/team/info"
 -- What the co-op calls a month: LiteLLM spells its allowance window this way.
 local MONTHLY_DURATION = "30d"
 
+-- The documents give this as the monthly allowance the co-op renews on each
+-- member's billing day, and the portal can tune it per member on request,
+-- keeping the exact figure in its own database, beyond any API key. The
+-- split below assumes the standard; a member whose allowance the co-op
+-- adjusted states the real one this way.
+local ALLOWANCE_ENV = "INFERENCE_COOP_ALLOWANCE"
+local DEFAULT_ALLOWANCE = 15.0
+
+-- The purchased, non-expiring bucket, called what the member dashboard and
+-- the documents call it.
+local CREDIT_PACKS_LABEL = "Credit packs"
+
 -- Prices are per 1M tokens and are what the co-op pays the provider, not
 -- what a member pays: members get a monthly allowance. Recorded anyway, so
 -- maki's cost sums track co-op spend. The live figures come from the
@@ -263,6 +275,33 @@ local function window_label(duration)
   return "Allowance (" .. tostring(duration) .. ")"
 end
 
+-- The share of a window already up, rounded to a whole percent; nil without
+-- a window to divide by, which the modal renders as no percentage at all.
+local function percent_used(used, total)
+  if total <= 0 then
+    return nil
+  end
+  return math.min(100, math.max(0, math.floor(used / total * 100 + 0.5)))
+end
+
+-- The allowance to split the cap by: the environment's word over the
+-- documents' standard, with a stated-but-unusable figure falling back to the
+-- latter rather than guessing what part of it was meant.
+local function member_allowance()
+  local stated = maki.uv.os_getenv(ALLOWANCE_ENV)
+  if stated == nil or stated == "" then
+    return DEFAULT_ALLOWANCE
+  end
+  local amount = tonumber(stated)
+  if amount ~= nil and amount > 0 then
+    return amount
+  end
+  maki.log.warn("inference-coop: " .. ALLOWANCE_ENV
+    .. " is set but not a positive dollar figure, using the "
+    .. dollars(DEFAULT_ALLOWANCE) .. " default")
+  return DEFAULT_ALLOWANCE
+end
+
 maki.provider.register({
   slug = "inference-coop",
   display_name = "Inference Cooperative",
@@ -318,6 +357,10 @@ maki.provider.register({
   -- database and only pushes the sum here, so the split between allowance and
   -- credits cannot be read from the gateway, and neither can the per-day or
   -- per-model history the dashboard charts: those routes are master-key only.
+  -- Which leaves fetch_usage splitting the cap itself, assumed at the
+  -- standard allowance the documents name (see ALLOWANCE_ENV): a looping
+  -- window reads as two buckets, allowance then packs, and a lifetime cap
+  -- stays one combined line.
   fetch_usage = function(ctx)
     local root = origin(ctx.base_url)
     if not root then
@@ -348,23 +391,57 @@ maki.provider.register({
     if spent == nil or cap == nil then
       return nil, "the gateway reported neither spend nor budget for this key's team"
     end
+    -- The gateway cuts a team off at its cap, but a call in flight can eat
+    -- past it before LiteLLM notices, and a nonsense figure has no left.
+    spent = math.max(spent, 0)
+    cap = math.max(cap, 0)
 
-    local detail = dollars(spent) .. " spent of " .. dollars(cap)
-    local percentage
-    if cap > 0 then
-      detail = detail .. ", " .. dollars(math.max(cap - spent, 0)) .. " left"
-      percentage = math.min(100, math.max(0, math.floor(spent / cap * 100 + 0.5)))
+    -- A cap with no reset window is a lifetime budget (a guest team's one-time
+    -- grant), so there is nothing to split it against and it stays one line,
+    -- percentage of the cap. A looping window is a member's cycle, and the
+    -- spend splits the way the portal scores it: the monthly allowance first,
+    -- the credit packs only once the allowance has run out. The allowance is
+    -- clamped to the cap, so a team at or under the standard allowance reads
+    -- exactly what it is: one allowance, no packs, with no override needed.
+    if info.budget_duration == nil then
+      local percentage = percent_used(spent, cap)
+      local detail = dollars(spent) .. " spent of " .. dollars(cap)
+      if percentage ~= nil then
+        detail = detail .. ", " .. dollars(cap - spent) .. " left"
+      end
+      return {
+        limits = {
+          {
+            label = window_label(info.budget_duration),
+            percentage = percentage,
+            detail = detail,
+          },
+        },
+      }
     end
 
-    return {
-      limits = {
-        {
-          label = window_label(info.budget_duration),
-          percentage = percentage,
-          reset_at = info.budget_reset_at,
-          detail = detail,
-        },
+    local allowance = math.min(member_allowance(), cap)
+    local credits = cap - allowance
+    local allowance_used = math.min(spent, allowance)
+    local credits_used = math.min(math.max(spent - allowance, 0), credits)
+
+    local limits = {
+      {
+        label = window_label(info.budget_duration),
+        percentage = percent_used(allowance_used, allowance),
+        reset_at = info.budget_reset_at,
+        detail = dollars(allowance_used) .. " spent of " .. dollars(allowance),
       },
     }
+    -- The packs never expire, so a percentage of them is noise, and the line
+    -- is nothing to read when none were ever bought, so it stays hidden then.
+    if credits > 0 then
+      limits[2] = {
+        label = CREDIT_PACKS_LABEL,
+        detail = dollars(credits_used) .. " spent this cycle, "
+          .. dollars(math.max(credits - credits_used, 0)) .. " left",
+      }
+    end
+    return { limits = limits }
   end,
 })

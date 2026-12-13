@@ -17,9 +17,9 @@ renewable energy (GreenPT) or publicly developed sovereign models
 - Curated rows for the 12 chat models, with context windows, vision support
   and thinking ladders, and prices read live from the co-op's gateway
   (the rows' own rates are the fallback when it does not answer).
-- `/usage` from the co-op's own meter: the allowance window you are in, what
-  has been spent against it and when it resets, the same figures the member
-  dashboard shows.
+- `/usage` from the co-op's own meter: the monthly allowance and any credit
+  packs as two buckets, with the share of the cycle spent and the reset date,
+  the same split the member dashboard shows.
 - Thinking uses the standard `reasoning_effort` spelling, with each row
   spelling its own `thinking_fields` ladder: off sends `reasoning_effort =
   "none"` where the model accepts it, each named level sends itself, and a
@@ -62,6 +62,10 @@ Set `INFERENCE_COOP_API_KEY` to a member key from the
 bearer token. Point the slug elsewhere with `INFERENCE_COOP_BASE_URL` or
 `providers.toml`.
 
+The co-op can tune an individual member's allowance away from the documented
+$15 standard; if yours differs, set `INFERENCE_COOP_ALLOWANCE` to the real
+figure and the `/usage` split follows it.
+
 API usage draws from the same monthly allowance as the co-op's chat. The
 recorded prices are what the co-op pays the provider, not what you pay, so
 maki's cost sums track co-op spend rather than a bill.
@@ -80,19 +84,26 @@ Three things the gateway cannot tell an API key:
 
 - The split between the monthly allowance and any credit pack. The co-op keeps
   purchased credit in its portal database and pushes only the sum to the
-  gateway, so a $15 allowance plus a $10 pack reads as one $25 cap. The dollar
-  line is the one to read; the percentage is of the combined cap.
+  gateway, so a $15 allowance plus a $10 pack reads as one $25 cap. `/usage`
+  derives the split: the documented $15 standard allowance first, the packs
+  from everything above it, with the pack line hidden while the cap says none
+  were bought. The boundary between the buckets is derived, but the two lines
+  always sum to what the gateway actually meters and enforces.
 - The per-day and per-model history behind the dashboard's charts. `/spend/logs`
   answers to the co-op's master key, and the daily-activity routes refuse a
   member key outright, so `by_model_today` stays empty here.
-- The allowance as a figure of its own. The window is the co-op's, 30 days
-  pinned to your billing day, so the reset `/usage` reports is the gateway's,
-  not a calendar month.
+- The allowance as a figure of its own. What the split assumes is the
+  documents' $15 standard, which the co-op can tune per member and nothing on
+  the gateway can report; `INFERENCE_COOP_ALLOWANCE` states the real one when
+  yours differs. The window itself is the co-op's, 30 days pinned to your
+  billing day, so the reset `/usage` reports is the gateway's, not a calendar
+  month.
 
 ## Permissions
 
 - `net`: calls `https://gateway.inference.coop/v1`.
-- `env`: reads `INFERENCE_COOP_API_KEY`.
+- `env`: reads `INFERENCE_COOP_API_KEY`, and `INFERENCE_COOP_ALLOWANCE` when
+  set.
 - `net_hosts`: `gateway.inference.coop`.
 
 ## Development

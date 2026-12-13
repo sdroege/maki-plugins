@@ -12,7 +12,7 @@ manifest, and its own README.
 | [`bash-filter`](bash-filter/README.md) | Layers over the bash tool, `webfetch` and the permission prompt: rejects patch-printing `git diff` without `--no-ext-diff`, `git -C`, `rg` replacement and external-command modes, fetches to junk file-proxy hosts, and auto-accepts read-only `sed` prints. | maki 0.5.0 |
 | [`greenpt`](greenpt/README.md) | The `greenpt` provider with a curated model table for GreenPT's OpenAI-compatible API, live pricing and a credit-balance `/usage`. | maki 0.6.0 |
 | [`history`](history/README.md) | A `history` tool that lets the model read its own transcript, including archived pre-compaction windows and subagent transcripts. | maki 0.7.2 |
-| [`inference-coop`](inference-coop/README.md) | The `inference-coop` provider, a member-governed gateway in front of Tinfoil, GreenPT and Regolo, with an allowance `/usage`. | maki 0.6.0 |
+| [`inference-coop`](inference-coop/README.md) | The `inference-coop` provider, a member-governed gateway in front of Tinfoil, GreenPT and Regolo, with an allowance-and-credit-packs `/usage`. | maki 0.6.0 |
 | [`notes`](notes/README.md) | A session-scoped `notes` tool and a `compact` tool, a `/notes` picker, save reminders as the context window fills, and a read-back after compaction. | maki 0.7.2 |
 | [`strata`](strata/README.md) | The `strata` provider for a local Strata server, listing whatever model the server reports. | maki 0.6.0 |
 
