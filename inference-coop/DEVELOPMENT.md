@@ -53,7 +53,10 @@ A dash for cached input is not always a rate that does not exist, and the
 same goes for any other price that disagrees: when a co-op source and a
 provider's own price list disagree, the co-op's sources win, because the
 rows record what the co-op pays in dollars and that is what its spend
-records show. Check both before recording 0.0.
+records show. The standing example is kimi-k3.1-pro: GreenPT cut its list
+on 2026-12-15 while the gateway still metered the old figures until the
+config adopted the cut, and the row moved exactly then. Check both before
+recording 0.0.
 
 GreenPT's list is https://docs.greenpt.ai/model-cards. The rule came from
 cached input on greenpt/glm-5.3, where the config listed no cached rate and
@@ -62,19 +65,19 @@ the rate now and agree with the row). GreenPT and Regolo quote EUR, and those
 list prices live in the config repo's eur_prices.json - the only source of
 those numbers. The config's dollar fields for them are generated: fx_sync.py
 converts the EUR list at the ECB daily reference rate at every boot, and the
-gateway serves the synced figures over `/model/info` (1.0855 = ECB
-2026-12-10 at the 2026-12-11 audit). The config also carries a pinned
+gateway serves the synced figures over `/model/info` (1.0733 = ECB
+2026-12-15 at the 2026-12-16 audit). The config also carries a pinned
 generated figure as a fallback for a boot without the feed, named in its
 header (FX_FALLBACK_USD, 1.0975 = ECB 2026-11-26), so it trails the served
 rate between their re-pins. Before 2026-11-26 the co-op instead converted at
 a fixed policy rate, FX 1.16, and a header that still said so sat over
 numbers the boot sync had already moved. So greenpt/* and regolo/* rows sit
 a little above the EUR figure on the provider's own page (the EUR list for
-greenpt/glm-5.3 is 1.10/4.40/0.275, and the row says 1.19405/4.7762/0.2985125,
-the served ECB rate times the list, restated when it moves: 1.0975 went to
-1.0855 on 2026-12-11 after the gateway had served it since 2026-12-10) and
-track the ECB rate with some lag - the row pin being whatever `/model/info`
-serves on audit day.
+greenpt/glm-5.3 is 1.10/4.40/0.275, and the row says 1.18063/4.72252/0.2951575,
+the served ECB rate times the list, restated when it moves: 1.0855 went to
+1.0733 at the 2026-12-16 audit, after the gateway had served it since
+2026-12-15) and track the ECB rate with some lag - the row pin being
+whatever `/model/info` serves on audit day.
 Copying a provider's EUR numerals into a row under-states co-op spend by the
 FX gap, which is the same mistake the co-op's own config header warns its
 operators against. Tinfoil quotes dollars, so tinfoil/* rows match its list

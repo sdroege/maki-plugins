@@ -79,25 +79,28 @@ local function efforts(...)
 end
 
 -- greenpt/* and regolo/* rows restate their EUR list at the ECB daily
--- reference rate the gateway serves (1.0855, observation 2026-12-10, what
+-- reference rate the gateway serves (1.0733, observation 2026-12-15, what
 -- fx_sync pushes into /model/info), so the offline fallback equals the live
 -- overlay. Tinfoil publishes dollars, so those rows copy it verbatim.
 local MODELS = {
   {
-    -- The co-op's default model. Serves the 1017 snapshot since 2026-11-16
-    -- (GreenPT dropped the base release) under the same id, so only the rate
-    -- moved: GreenPT's 1017 list of 0.36/1.45/0.04 EUR at the gateway's ECB
-    -- daily rate (1.0855, observation 2026-12-10). Never add rungs above
-    -- high: GreenPT rejects xhigh and max, and since support#69 that refusal
-    -- reaches the caller as a raw 400 instead of a reroute. Every declared
-    -- rung is served by GreenPT itself (probe-verified 2026-12-05).
+    -- The co-op's default model. GreenPT released the 1214 snapshot on
+    -- 2026-12-14 (EU endpoints only) and the gateway repointed to it on
+    -- 2026-12-16, still under the version-free id, so only rate and ladder
+    -- moved: GreenPT's 1214 list of 0.34/1.34/0.07 EUR (fresh tokens
+    -- cheaper, cache hits dearer than the 1017 it replaced) at the gateway's
+    -- ECB daily rate (1.0733, observation 2026-12-15). The 1214 snapshot
+    -- documents the whole rung range up to max, where the 1017 it
+    -- replaced stopped at high; a refusal reaches the caller as a raw 400
+    -- since support#69. xhigh and max probe-verified over the gateway
+    -- 2026-12-16.
     prefixes = { "greenpt/deepseek-v4.1-flash" },
     tier = "medium",
     context_window = 1000000,
     supports_thinking = true,
     supports_vision = true,
-    pricing = { input = 0.39078, output = 1.573975, cache_write = 0.0, cache_read = 0.04342 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    pricing = { input = 0.364922, output = 1.438222, cache_write = 0.0, cache_read = 0.075131 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
   {
     -- Tinfoil's DeepSeek V4.1 dialect is none, low, high, xhigh and max; its
@@ -122,8 +125,8 @@ local MODELS = {
     tier = "strong",
     context_window = 1000000,
     supports_thinking = true,
-    pricing = { input = 1.19405, output = 4.7762, cache_write = 0.0, cache_read = 0.2985125 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    pricing = { input = 1.18063, output = 4.72252, cache_write = 0.0, cache_read = 0.2951575 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
   {
     -- Text-only: models.md shows no vision and the LiteLLM config spells
@@ -161,22 +164,23 @@ local MODELS = {
     tier = "medium",
     context_window = 1000000,
     supports_thinking = true,
-    pricing = { input = 0.119405, output = 0.47762, cache_write = 0.0, cache_read = 0.023881 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    pricing = { input = 0.118063, output = 0.472252, cache_write = 0.0, cache_read = 0.0236126 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
   {
     -- Added 2026-12-06. Moonshot's native multimodal agentic model, with tool
     -- calling and configurable effort; premium-priced, the heaviest per-token
     -- chat model on the gateway. The 1M window is GreenPT's published figure,
-    -- not yet probed. Dollar rates are the co-op's: EUR 3.30 / 16.50 / 0.825
-    -- at the gateway's ECB daily rate (1.0855, observation 2026-12-10).
+    -- not yet probed. Dollar rates are the co-op's: GreenPT's cut list of
+    -- 2.16 / 10.80 / 0.24 EUR (2026-12-15, was 3.30 / 16.50 / 0.825) at the
+    -- gateway's ECB daily rate (1.0733, observation 2026-12-15).
     prefixes = { "greenpt/kimi-k3.1-pro" },
     tier = "strong",
     context_window = 1000000,
     supports_thinking = true,
     supports_vision = true,
-    pricing = { input = 3.58215, output = 17.91075, cache_write = 0.0, cache_read = 0.8955375 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    pricing = { input = 2.318328, output = 11.59164, cache_write = 0.0, cache_read = 0.257592 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
   {
     -- Replaced PublicAI (removed 2026-10-16; billing never operational) as
@@ -184,12 +188,12 @@ local MODELS = {
     -- Context is the co-op's measured 262K; Regolo's catalogue advertises
     -- 30K input, which the gateway demonstrably exceeds. Prices are the
     -- co-op's dollar rates (Regolo's EUR list at the gateway's ECB daily
-    -- rate, 1.0855 obs 2026-12-10).
+    -- rate, 1.0733 obs 2026-12-15).
     prefixes = { "regolo/apertus-70b" },
     tier = "weak",
     context_window = 262144,
     supports_vision = true,
-    pricing = { input = 1.0855, output = 3.6907, cache_write = 0.0, cache_read = 0.0 },
+    pricing = { input = 1.0733, output = 3.64922, cache_write = 0.0, cache_read = 0.0 },
   },
   {
     -- The gateway forces chat_template_kwargs: {enable_thinking: false} for
@@ -199,7 +203,7 @@ local MODELS = {
     tier = "medium",
     context_window = 262144,
     supports_vision = true,
-    pricing = { input = 0.6513, output = 3.6907, cache_write = 0.0, cache_read = 0.0 },
+    pricing = { input = 0.64398, output = 3.64922, cache_write = 0.0, cache_read = 0.0 },
   },
   {
     -- Added 2026-11-13. Hybrid instruct + reasoning Small 4 (119B) with
@@ -216,7 +220,7 @@ local MODELS = {
     context_window = 262144,
     supports_vision = true,
     supports_thinking = true,
-    pricing = { input = 0.2171, output = 0.75985, cache_write = 0.0, cache_read = 0.0 },
+    pricing = { input = 0.21466, output = 0.75131, cache_write = 0.0, cache_read = 0.0 },
     thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
   },
   {
@@ -231,7 +235,7 @@ local MODELS = {
     context_window = 262144,
     supports_vision = true,
     supports_thinking = true,
-    pricing = { input = 0.4342, output = 0.6513, cache_write = 0.0, cache_read = 0.0 },
+    pricing = { input = 0.42932, output = 0.64398, cache_write = 0.0, cache_read = 0.0 },
     thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
   },
   {
