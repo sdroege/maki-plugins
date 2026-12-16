@@ -34,13 +34,13 @@ local FX_URL =
 -- overlays the live figures of `/pricing`, converted at the ECB rate the
 -- listing fetched. GreenPT bills no cache write, so cache_write is 0.0. It
 -- enables reasoning by default: omitting the
--- effort field leaves thinking on. No built-in effort dialect matches that shape
--- (off must send "none" and the levels run minimal..high, while "standard"
--- omits the field on off and every other dialect misses levels or adds ones
--- GreenPT rejects), so no dialect is declared and each row spells its own
--- ladder: a level the row names is sent as a reasoning_effort of the same
--- name, "off" sends "none", and a mode the row leaves out sends no field at
--- all, leaving GreenPT's own default in charge. Which `reasoning_effort`
+-- effort field leaves thinking on. No built-in effort dialect matches that
+-- shape (off must send "none", "adaptive" must send no field at all so
+-- GreenPT's own default decides, and every level spells itself), so no
+-- dialect is declared and each row spells its own ladder: a level the row
+-- names is sent as a reasoning_effort of the same name, "off" sends "none",
+-- and a mode the row leaves out sends no field at all, leaving GreenPT's
+-- own default in charge. Which `reasoning_effort`
 -- values each model accepts, and which reject `"none"`, is documented at
 -- https://docs.greenpt.ai/reasoning; the rows' ladders follow it.
 local function efforts(...)
@@ -59,7 +59,7 @@ end
 -- rows registered at startup carry. Refresh it on a table sync, where the
 -- cost lines make a drift visible.
 -- https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A
-local EUR_TO_USD = 1.0855 -- ECB daily reference, observation 2026-12-10
+local EUR_TO_USD = 1.0733 -- ECB daily reference, observation 2026-12-15
 
 -- The rate rides the first value of the one observation of the one series the
 -- query asks for. Nil on any surprise, so a chatty feed cannot crash a
@@ -135,30 +135,47 @@ local MODELS = {
     context_window = 1000000,
     supports_thinking = true,
     pricing = { input = 1.10, output = 4.40, cache_write = 0.0, cache_read = 0.275 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
   {
     -- Added 2026-11-05. GreenPT moved the kimi-k3 id out of the recommended
-    -- catalogue on 2026-11-14 in favour of it, at the same rate.
+    -- catalogue on 2026-11-14 in favour of it, then cut its list on
+    -- 2026-12-15 (from 3.30/0.825/16.50).
     prefixes = { "kimi-k3.1-pro" },
     tier = "strong",
     context_window = 1000000,
     max_output_tokens = 64000,
     supports_thinking = true,
     supports_vision = true,
-    pricing = { input = 3.30, output = 16.50, cache_write = 0.0, cache_read = 0.825 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    pricing = { input = 2.16, output = 10.80, cache_write = 0.0, cache_read = 0.24 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
   {
-    -- The recommended DeepSeek row since GreenPT moved the version-free
-    -- deepseek-v4.1-flash id out of the catalogue on 2026-11-14.
+    -- Added 2026-12-16. GreenPT released this snapshot on 14 Dec 2026,
+    -- served from its EU endpoints only. Its fresh tokens are cheaper and
+    -- its cache hits dearer than the 1017 snapshot below, and the model
+    -- cards open with it now.
+    prefixes = { "deepseek-v4.1-flash-1214" },
+    tier = "medium",
+    context_window = 1000000,
+    supports_thinking = true,
+    supports_vision = true,
+    pricing = { input = 0.34, output = 1.34, cache_write = 0.0, cache_read = 0.07 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
+  },
+  {
+    -- The DeepSeek row from 2026-11-14, when GreenPT moved the version-free
+    -- deepseek-v4.1-flash id out of the catalogue; the 1214 snapshot above
+    -- now takes the flagship spot, but this id stays listed at its own
+    -- rate, and from 21 December it answers the ids GreenPT retires that
+    -- day.
     prefixes = { "deepseek-v4.1-flash-1017" },
     tier = "medium",
     context_window = 1000000,
     supports_thinking = true,
     supports_vision = true,
     pricing = { input = 0.36, output = 1.45, cache_write = 0.0, cache_read = 0.04 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
   {
     -- Same serving behaviour as glm-5.3 above: "none" is accepted but the
@@ -169,7 +186,7 @@ local MODELS = {
     supports_thinking = true,
     supports_vision = true,
     pricing = { input = 0.11, output = 0.44, cache_write = 0.0, cache_read = 0.022 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
   {
     -- "minimal" measures exactly like "none" here (zero reasoning tokens on
@@ -182,7 +199,7 @@ local MODELS = {
     supports_thinking = true,
     supports_vision = true,
     pricing = { input = 0.44, output = 2.20, cache_write = 0.0, cache_read = 0.11 },
-    thinking_fields = efforts("off", "minimal", "low", "medium", "high"),
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
 }
 

@@ -14,22 +14,25 @@ drops an id the API no longer lists and overlays the live figures of
   `plugin.toml`, shown in the install approval prompt) and receives the key
   saved for it.
 - Curated rows for glm-5.3, glm-5.3-flash, kimi-k3.1-pro,
-  deepseek-v4.1-flash-1017 and minimax-m3, with context windows, the output
-  caps their cards declare, and vision and thinking support, plus GreenPT's
-  own EUR rates per 1M tokens as the offline fallback - `list_models` prices
-  every listing from the live `/v1/pricing` figures instead.
+  deepseek-v4.1-flash-1214, deepseek-v4.1-flash-1017 and minimax-m3, with
+  context windows, the output caps their cards declare, and vision and
+  thinking support, plus GreenPT's own EUR rates per 1M tokens as the
+  offline fallback - `list_models` prices every listing from the live
+  `/v1/pricing` figures instead.
 - `/usage` from GreenPT's credit balance, the one usage figure an API key can
   read: what is left of your prepaid credits, in EUR with a USD approximation.
 - GreenPT bills no cache write, so `cache_write` is 0.0. It enables reasoning
   by default, so every row spells its own `thinking_fields` ladder: off sends
   `reasoning_effort = "none"`, each named level sends itself, and a mode the
   row leaves out sends no field at all, leaving GreenPT's own default in
-  charge. Probes against the endpoint (2026-12-05) confirmed every row's
-  ladder and caught two quirks the rows spell out in their comments: the
-  GLM-5.3 pair accepts `"none"` but still auto-reasons much of the time, so
-  off there is best-effort, and minimax-m3 answers `"minimal"` exactly like
-  `"none"`. `xhigh` and `max` are rejected by every listed model with a 400
-  that names its accepted set, so no valid ladder needs them.
+  charge. Probes against the endpoint confirmed every row's ladder (the
+  initial run on 2026-12-05, each widened row re-probed on 2026-12-16 after
+  GreenPT's `/reasoning` table grew `xhigh` and `max`) and caught two quirks
+  the rows spell out in their comments: the GLM-5.3 pair accepts `"none"`
+  but still auto-reasons much of the time, so off there is best-effort, and
+  minimax-m3 answers `"minimal"` exactly like `"none"`. A rejection still
+  comes back as a 400 that names the accepted set, so the table can be
+  checked against the endpoint with one call per model.
 
 ## Install
 
