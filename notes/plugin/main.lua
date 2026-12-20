@@ -165,8 +165,18 @@ local function write_out(dir, input, replace, ctx)
   if not ok then
     return nil, err
   end
+  -- A replace reports both sizes, because the drop is the only cue the model
+  -- gets that the rewrite discarded content.
+  local head
+  if not replace then
+    head = "appended to " .. path
+  elseif existing then
+    head = "replaced " .. path .. " (" .. existing.size .. " -> " .. #body .. " bytes)"
+  else
+    head = "wrote " .. path
+  end
   return {
-    llm_output = (replace and "wrote " or "appended to ") .. path,
+    llm_output = head,
     body = render_content(body, path, ctx),
   }
 end

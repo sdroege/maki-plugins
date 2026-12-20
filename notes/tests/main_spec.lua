@@ -365,11 +365,14 @@ check_nil(
   tool.handler({ command = "append", file_path = "alias.md", content = "via alias" }, ctx).is_error
 )
 check("append reached the file", disk.files[NOTES .. "alias.md"], "via alias")
-check_nil(
-  "write through the legacy text",
-  tool.handler({ command = "write", path = "alias.md", text = "replaced" }, ctx).is_error
-)
+local replaced = tool.handler({ command = "write", path = "alias.md", text = "replaced" }, ctx)
+check_nil("write through the legacy text", replaced.is_error)
 check("write replaced the body", disk.files[NOTES .. "alias.md"], "replaced")
+check(
+  "replace reports the sizes",
+  replaced.llm_output:find("replaced alias.md (9 -> 8 bytes)", 1, true) ~= nil,
+  true
+)
 check(
   "no body at all errors",
   tool.handler({ command = "write", path = "x.md" }, ctx).is_error,
