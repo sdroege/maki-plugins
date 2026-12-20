@@ -14,6 +14,8 @@ For cross-session, project-scoped notes use the built-in `memory` tool.
 - `notes` tool: `list`, `read` (with line ranges), `search`, `append`,
   `write`. Strongly consistent local files, capped at 1 MiB per note.
   Limit-like arguments are clamped, never rejected. No model-facing delete.
+  Replacing an existing note with `write` needs `force = true`, so updates
+  default to `append`.
 - A `compact` tool the model calls at a natural boundary to summarize the
   session itself, with the same free-form guidance input as `/compact`. A
   subagent calling it compacts its own conversation.

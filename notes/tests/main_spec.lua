@@ -368,7 +368,7 @@ check_nil(
   tool.handler({ command = "append", file_path = "alias.md", content = "via alias" }, ctx).is_error
 )
 check("append reached the file", disk.files[NOTES .. "alias.md"], "via alias")
-local replaced = tool.handler({ command = "write", path = "alias.md", text = "replaced" }, ctx)
+local replaced = tool.handler({ command = "write", path = "alias.md", text = "replaced", force = true }, ctx)
 check_nil("write through the legacy text", replaced.is_error)
 check("write replaced the body", disk.files[NOTES .. "alias.md"], "replaced")
 check(
@@ -381,6 +381,29 @@ check(
   tool.handler({ command = "write", path = "x.md" }, ctx).is_error,
   true
 )
+
+-- The gate: an unforced write over a note with content stops before touching
+-- it, and the error points at append and edit first.
+local gated = tool.handler({ command = "write", path = "alias.md", text = "lost" }, ctx)
+check("write over an existing note errors", gated.is_error, true)
+check(
+  "gate reports the size and the way out",
+  gated.llm_output:find("note already holds 8 bytes", 1, true) ~= nil
+    and gated.llm_output:find("force = true", 1, true) ~= nil,
+  true
+)
+check("gate leaves the note alone", disk.files[NOTES .. "alias.md"], "replaced")
+check_nil(
+  "write creates a new note without force",
+  tool.handler({ command = "write", path = "new.md", text = "fresh" }, ctx).is_error
+)
+check("new note on disk", disk.files[NOTES .. "new.md"], "fresh")
+disk.files[NOTES .. "empty.md"] = ""
+check_nil(
+  "write over an empty note needs no force",
+  tool.handler({ command = "write", path = "empty.md", text = "now full" }, ctx).is_error
+)
+check("force is in the schema", type(tool.schema.properties.force), "table")
 
 -- `header` and `restore` see the raw model input on rerender and session load,
 -- where no alias is resolved.

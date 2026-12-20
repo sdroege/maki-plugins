@@ -148,6 +148,11 @@ local function write_out(dir, input, replace, ctx)
   end
   local body = arg_body(input)
   local existing = maki.fs.metadata(maki.fs.joinpath(dir, path))
+  -- Replacing drops everything not in the body, so an unforced replace of a
+  -- note with content stops here and the error points at append and edit.
+  if replace and existing and existing.size > 0 and not input.force then
+    return nil, helpers.REPLACE_GATED_FMT:format(existing.size)
+  end
   local err = helpers.check_size(replace and 0 or (existing and existing.size or 0), body)
   if err then
     return nil, err
@@ -206,7 +211,7 @@ Files live under the session's notes dir and are deleted with the session. `list
 - `append path content`: append verbatim, creating the file and parent dirs. Concurrent appends interleave.
 - `write path content`: create or replace the whole note. If two writes land at once, the last one wins.
 
-`append` is the default way to update a note: it adds to the end without reading first, and the `edit` tool on `<dir>/<name>` covers targeted changes. `write` is the exception: it replaces the whole note and discards everything not in `content`, so use it only for new notes and deliberate rewrites.
+`append` is the default way to update a note: it adds to the end without reading first, and the `edit` tool on `<dir>/<name>` covers targeted changes. `write` is the exception: it replaces the whole note, discards everything not in `content`, and an existing note needs `force = true` to be replaced, so use it only for new notes and deliberate rewrites.
 
 Paths are relative with no empty, '.', or '..' components, at most 8 levels deep. '~' is a literal name, never expanded. Limit-like args are clamped, never rejected. Each note is capped at 1 MiB, so start another file when one is full. There is no delete: the user removes notes via the /notes picker. Pass paths back exactly as list/search returned them.]],
 
@@ -233,6 +238,10 @@ Paths are relative with no empty, '.', or '..' components, at most 8 levels deep
         -- for a body. Kept forever: old session transcripts hold `text`, and
         -- `restore` replays that raw input.
         alias = "text",
+      },
+      force = {
+        type = "boolean",
+        description = "Replace an existing note, discarding what it holds. Updates go through append or edit; force is for deliberate rewrites.",
       },
       query = {
         type = "string",
