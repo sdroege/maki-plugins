@@ -165,11 +165,12 @@ local function write_out(dir, input, replace, ctx)
   if not ok then
     return nil, err
   end
-  -- A replace reports both sizes, because the drop is the only cue the model
-  -- gets that the rewrite discarded content.
+  -- The parenthetical reports byte counts, because on a replace the drop is
+  -- the model's only cue that content was discarded.
   local head
   if not replace then
-    head = "appended to " .. path
+    local total = (existing and existing.size or 0) + #body
+    head = "appended " .. path .. " (" .. (existing and "now " or "created, ") .. total .. " bytes)"
   elseif existing then
     head = "replaced " .. path .. " (" .. existing.size .. " -> " .. #body .. " bytes)"
   else
