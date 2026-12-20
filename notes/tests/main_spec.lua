@@ -344,6 +344,7 @@ check_nil("append works", out.is_error)
 local listing = tool.handler({ command = "list" }, ctx)
 check_nil("list hides the marker", listing:find(".reminder", 1, true))
 check("list shows the note", listing:find("a.md", 1, true) ~= nil, true)
+check("list reports the dir", listing:find("dir: /state/sessions/data/S1/notes\n", 1, true) ~= nil, true)
 
 -- Both spellings reach the disk under either name. A live call arrives with the
 -- canonical keys because the host resolves the schema aliases before the handler

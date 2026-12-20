@@ -171,18 +171,31 @@ local function write_out(dir, input, replace, ctx)
   }
 end
 
+-- Notes live outside cwd, so the model needs the dir to reach a note with the
+-- `edit` tool. Same shape as the memory tool's dir prefix.
+local function with_dir(res, dir)
+  local prefix = "dir: " .. dir .. "\n\n"
+  if type(res) == "string" then
+    return prefix .. res
+  end
+  res.llm_output = prefix .. res.llm_output
+  return res
+end
+
 maki.api.register_tool({
   name = "notes",
   description = [[Persistent, session-scoped notes for state that must survive compaction. Use this for anything that only matters in this session: task progress, intermediate results, file offsets, decisions, gotchas. Use the built-in memory tool only for knowledge useful in future sessions on this project. Per-session state there pollutes every later session.
 
-Files live under the session's notes dir and are deleted with the session.
+Files live under the session's notes dir and are deleted with the session. `list`, `read` and `search` report the dir.
 
 - Strongly consistent: a read sees every earlier append/write immediately.
 - `list [prefix] [limit]`: note paths with size and mtime.
 - `read path [start_line] [stop_line]`: whole file, or a 1-based inclusive line range.
 - `search query [prefix] [max_files] [max_matches_per_file]`: literal case-sensitive substring, reported as `path:line: text` lines.
 - `append path content`: append verbatim, creating the file and parent dirs. Concurrent appends interleave.
-- `write path content`: create or replace (last writer wins).
+- `write path content`: create or replace the whole note. If two writes land at once, the last one wins.
+
+To update a note, use `append` to add to the end without reading it first, or the `edit` tool on `<dir>/<name>` for targeted changes. `write` replaces the whole note and discards everything not in `content`, so reserve it for new notes and deliberate rewrites.
 
 Paths are relative with no empty, '.', or '..' components, at most 8 levels deep. '~' is a literal name, never expanded. Limit-like args are clamped, never rejected. Each note is capped at 1 MiB, so start another file when one is full. There is no delete: the user removes notes via the /notes picker. Pass paths back exactly as list/search returned them.]],
 
@@ -192,7 +205,7 @@ Paths are relative with no empty, '.', or '..' components, at most 8 levels deep
       command = {
         type = "string",
         enum = { "list", "read", "search", "append", "write" },
-        hint = "Pass command as its own string field: list, read, search, append or write. notes has no edit, so read a note and write it back to change it.",
+        hint = "Pass command as its own string field: list, read, search, append or write. notes has no edit command, so use `append` to add or the built-in `edit` tool on a note file to change part of it. `write` replaces the whole body.",
         description = "The operation to run, see the command list above.",
         required = true,
       },
@@ -204,7 +217,7 @@ Paths are relative with no empty, '.', or '..' components, at most 8 levels deep
       },
       content = {
         type = "string",
-        description = "Content for append/write, appended verbatim.",
+        description = "Content for append or write, stored verbatim. For `write` this is the whole note and everything not in it is discarded.",
         -- The name this tool advertised before it took `content`, maki's word
         -- for a body. Kept forever: old session transcripts hold `text`, and
         -- `restore` replays that raw input.
@@ -285,6 +298,9 @@ Paths are relative with no empty, '.', or '..' components, at most 8 levels deep
     end
     if err then
       return { llm_output = "error: " .. err, is_error = true }
+    end
+    if cmd == "list" or cmd == "read" or cmd == "search" then
+      return with_dir(result, dir)
     end
     return result
   end,
