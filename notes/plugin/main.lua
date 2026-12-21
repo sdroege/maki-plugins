@@ -334,7 +334,7 @@ maki.api.register_tool({
   name = "compact",
   description = [[Compact this session's history now. Call it at a natural boundary, for example after finishing a task, or whenever the user asks. Do not call it early in a session or mid-task before state is saved. When the context runs high, prefer it over waiting for automatic compaction. `instructions` say what the summary must keep.
 
-Never batch this call with others: the summary swallows their results before you can read them.]],
+Never batch this call with others: the summary swallows their results before you can read them. After calling this, do not call it again. Your next turn resumes on the summary, so do not try to compact again as part of the summary response. When asked to summarize, provide a text summary only, never a tool call.]],
 
   schema = {
     type = "object",
