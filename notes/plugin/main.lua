@@ -206,12 +206,12 @@ Files live under the session's notes dir and are deleted with the session. `list
 
 - Strongly consistent: a read sees every earlier append/write immediately.
 - `list [prefix] [limit]`: note paths with size and mtime.
-- `read path [start_line] [stop_line]`: whole file, or a 1-based inclusive line range.
+- `read path [start_line] [stop_line]`: whole file, or a 1-based inclusive line range. Reads over 20 KiB show the last part of the note.
 - `search query [prefix] [max_files] [max_matches_per_file]`: literal case-sensitive substring, reported as `path:line: text` lines.
 - `append path content`: append verbatim, creating the file and parent dirs. Concurrent appends interleave.
 - `write path content`: create or replace the whole note. If two writes land at once, the last one wins.
 
-To update a note, use `append` to add to the end without reading it first, or the `edit` tool on `<dir>/<name>` for targeted changes. `write` replaces the whole note and discards everything not in `content`; an existing note needs `force = true` to be replaced, so reserve it for new notes and deliberate rewrites.
+Notes are a log of the whole session: append as you work, and usually no rewrite, cleanup or summarization is needed. Use `append` to add to a note without reading it first, the `edit` tool on `<dir>/<name>` only to fix a mistake, and `write` with `force = true` only for a deliberate rewrite; `write` on an existing note is refused without `force`. A single append-only file works well as the running log, with small topic files for current status.
 
 Paths are relative with no empty, '.', or '..' components, at most 8 levels deep. '~' is a literal name, never expanded. Limit-like args are clamped, never rejected. Each note is capped at 1 MiB, so start another file when one is full. There is no delete: the user removes notes via the /notes picker. Pass paths back exactly as list/search returned them.]],
 
@@ -332,7 +332,7 @@ local MAIN_TASK = "main"
 
 maki.api.register_tool({
   name = "compact",
-  description = [[Compact this session's history now. Call it at a natural boundary, for example after finishing a task, or whenever the user asks. Do not call it early in a session or mid-task before state is saved. When the context runs high, prefer it over waiting for automatic compaction. `instructions` say what the summary must keep.
+  description = [[Compact this session's history now. Call it at a natural boundary, for example after finishing a task, or whenever the user asks. Do not call it early in a session or mid-task before state is saved. A large context is not by itself a reason: notes carry state across compaction, and automatic compaction handles the overflow. `instructions` say what the summary must keep.
 
 Never batch this call with others: the summary swallows their results before you can read them. After calling this, do not call it again. Your next turn resumes on the summary, so do not try to compact again as part of the summary response. When asked to summarize, provide a text summary only, never a tool call.]],
 
@@ -390,21 +390,20 @@ if has_context_api then
       if type(size) ~= "number" or type(window) ~= "number" or window == 0 then
         return { llm_output = "error: the host reported no context window", is_error = true }
       end
-      local pct = math.floor(size / window * 100 + 0.5)
-      return ("context %d / %d tokens (%d%% used)"):format(size, window, pct)
+      return helpers.context_gauge(size, window)
     end,
   })
 end
 
 maki.api.register_prompt_hint({
   slot = "tool_usage",
-  content = "- Save session state that must survive compaction to **notes**, appending right after each milestone (a passing test, a design decision, a discovered layout). Use **memory** only for knowledge useful in future sessions on this project. Read notes back after a compaction before redoing work.",
+  content = "- Save session state that must survive compaction to **notes**, appending right after each milestone (a passing test, a design decision, a discovered layout). Notes are a log of the whole session: append rather than rewrite, and usually no cleanup or summarization is needed. Use **memory** only for knowledge useful in future sessions on this project. Read notes back after a compaction before redoing work.",
 })
 
 if has_context_api then
   maki.api.register_prompt_hint({
     slot = "tool_usage",
-    content = "- Check **context_usage** when unsure how full the context is; when it runs high, save what matters to **notes**, then call **compact** at a task end.",
+    content = "- Check **context_usage** when unsure how full the context is. Keep **notes** appended as you go so compaction never loses state; you do not need to compact early, the remaining window is usable context.",
   })
 end
 

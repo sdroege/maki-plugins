@@ -256,14 +256,14 @@ check("second step text", notifications[2].text:find("65% used", 1, true) ~= nil
 check("marker holds second step", disk.files[marker("S1")], "0.6")
 
 -- The last save step keeps its urgency, and a jump over several steps
--- fires only the highest: the compact ask replaces the save ask.
+-- fires only the highest step's text.
 turncomplete("S1", 83, 100)
 check("last save step notifies", #notifications, 3)
-check("nearly full text", notifications[3].text:find("nearly full", 1, true) ~= nil, true)
+check("last save step text", notifications[3].text:find("keep working", 1, true) ~= nil, true)
 check("marker holds last save step", disk.files[marker("S1")], "0.8")
 turncomplete("S1", 90, 100)
 check("jump notifies compact step", #notifications, 4)
-check("compact step text", notifications[4].text:find("call compact", 1, true) ~= nil, true)
+check("last step mentions the compact tool", notifications[4].text:find("compact tool", 1, true) ~= nil, true)
 check("marker holds compact step", disk.files[marker("S1")], "0.85")
 
 -- Hysteresis: quiet while the crossing stays outstanding.
@@ -282,7 +282,7 @@ turncomplete("S9", 59, 100, "T1")
 check("subagent hysteresis holds", #notifications, 5)
 turncomplete("S9", 99, 100, "T1")
 check("subagent top step notifies", #notifications, 6)
-check("subagent top text", notifications[6].text:find("call compact", 1, true) ~= nil, true)
+check("subagent top text", notifications[6].text:find("compact tool", 1, true) ~= nil, true)
 turncomplete("S9", 99, 100, "T1")
 check("subagent stays quiet at the top", #notifications, 6)
 
@@ -416,7 +416,7 @@ check("restore highlights the aliased path", exts[#exts], "md")
 local usage = api.tools["context_usage"]
 check("context_usage registered", usage ~= nil, true)
 CTX_USAGE = { size = 42300, window = 200000 }
-check("usage output", usage.handler({}, ctx), "context 42300 / 200000 tokens (21% used)")
+check("usage output", usage.handler({}, ctx), "context 42300 / 200000 tokens (21% used, ~158k left)")
 CTX_ERR = "ctx:context_usage needs a handler ctx"
 local missing = usage.handler({}, ctx)
 check("missing gauge errors", missing.is_error, true)
@@ -457,7 +457,7 @@ local verdict = compact_before({ reason = "auto", context_size = 8500, usable = 
 check("auto defers with the save nudge", verdict.defer:find("save any session state", 1, true) ~= nil, true)
 check(
   "defer nudge says it is a pause, not a step",
-  verdict.defer:find("compaction is paused", 1, true) ~= nil and verdict.defer:find("nearly full", 1, true) == nil,
+  verdict.defer:find("compaction is paused", 1, true) ~= nil and verdict.defer:find("keep working", 1, true) == nil,
   true
 )
 check("nudge names the fill", verdict.defer:find("85% of the window", 1, true) ~= nil, true)

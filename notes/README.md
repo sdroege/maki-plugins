@@ -11,28 +11,30 @@ For cross-session, project-scoped notes use the built-in `memory` tool.
 
 ## What it adds
 
-- `notes` tool: `list`, `read` (with line ranges), `search`, `append`,
-  `write`. Strongly consistent local files, capped at 1 MiB per note.
-  Limit-like arguments are clamped, never rejected. No model-facing delete.
-  Replacing an existing note with `write` needs `force = true`, so updates
-  default to `append`.
+- `notes` tool: `list`, `read` (with line ranges; an unbounded read over
+  20 KiB shows the note's newest part, since notes are a session log),
+  `search`, `append`, `write`. Strongly consistent local files, capped at
+  1 MiB per note. Limit-like arguments are clamped, never rejected. No
+  model-facing delete. Replacing an existing note with `write` needs
+  `force = true`, so updates default to `append`.
 - A `compact` tool the model calls at a natural boundary to summarize the
   session itself, with the same free-form guidance input as `/compact`. A
   subagent calling it compacts its own conversation.
 - A `context_usage` tool reporting the calling agent's own context: tokens in
-  use, window size, percentage. A subagent sees its own window, never the
-  parent's. Pairs with `compact`. Needs maki 0.7.5 or later, and is skipped
-  silently on older hosts.
-- A `TurnComplete` listener that nudges the model to save important state to
+  use, window size, percentage, and the room left. A subagent sees its own
+  window, never the parent's. Pairs with `compact`. Needs maki 0.7.5 or later,
+  and is skipped silently on older hosts.
+- A `TurnComplete` listener that nudges the model to append important state to
   `notes` as the context window fills, at 40%, 60%, and 80% of the window
   (configurable), with hysteresis: each step fires once per crossing, one
   nudge per event even when a jump crosses several steps. The last step,
-  at 85%, trades the save ask for the compact ask. Subagents are
-  nudged too, addressed by the task id their events carry, and their state
+  at 85%, still asks to append and lightly mentions the `compact` tool;
+  the remaining window is framed as usable context, not a deadline. Subagents
+  are nudged too, addressed by the task id their events carry, and their state
   dies with the session that opened them.
-- Prompt hints: a system-prompt nudge to save/read notes around compaction,
-  and one to check `context_usage` and, when it runs high, save what matters
-  and call `compact` at a task end.
+- Prompt hints: a system-prompt nudge to save/read notes around compaction
+  and to append rather than rewrite, and one to check `context_usage` while
+  keeping notes appended as you go, so no early compaction is needed.
 - An `agent.compact.before` layer that gives every automatic compaction one
   turn: the ask defers with a nudge to save notes, delivered as the model's
   next message, and the ask after that turn runs with a read-back naming the
@@ -78,11 +80,11 @@ require("notes_helpers").setup({
 ```
 
 Each step nudges once per crossing and re-arms when usage falls below it or a
-compaction runs. The roles are positional: the first step asks to start a
-note, the one below the last to save before compaction, and the last asks for
-`compact` at the next task boundary instead of a save. Middle steps ask to
-update your notes. `reminder_text` overrides every step's text, including the
-compact ask.
+compaction runs. The roles are positional: the first step asks to start the
+log, the one below the last to append before compaction, and the last
+mentions the `compact` tool for a finished task without asking for it.
+Middle steps ask to append the current state. `reminder_text` overrides
+every step's text.
 
 ## Permissions
 

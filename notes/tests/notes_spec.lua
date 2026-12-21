@@ -70,7 +70,8 @@ local ranged = h.read_slice(big_note, 1, 300, "n.md")
 check("range cap header carries the total", ranged:find("^n.md %(lines 1%-300 of 300%):", 1) ~= nil, true)
 check_nil("range cap does not repeat the total", ranged:find("lines total", 1, true))
 
--- cap_read_output
+-- cap_read_output: the head cut, which keeps the range header of an
+-- explicit range visible
 local big = ("x"):rep(h.MAX_READ_BYTES + 100)
 check("cap leaves small output", h.cap_read_output("small"), "small")
 check(
@@ -81,10 +82,20 @@ check(
 local split_safe = "a" .. ("é"):rep(h.MAX_READ_BYTES / 2 + 1)
 local capped = h.cap_read_output(split_safe)
 check("cap never splits a codepoint", capped:sub(h.MAX_READ_BYTES - 2, h.MAX_READ_BYTES - 1), "é")
+
+-- cap_read_tail: an unbounded read of a log-shaped note shows the newest
+-- state, so the tail survives the cap
+check("tail leaves small output", h.cap_read_tail("small", 1), "small")
+local tail_out = h.cap_read_tail(big_note, 300)
+check("tail keeps the newest lines", tail_out:find("line 300", 1, true) ~= nil, true)
+check_nil("tail drops the oldest", tail_out:find("line 001 ", 1, true))
+check("tail reports total lines", tail_out:find("300 lines total", 1, true) ~= nil, true)
+check("tail starts on a line boundary", tail_out:match("\n(line %d%d%d )") ~= nil, true)
+local utf8_tail = ("aa") .. "é" .. ("b"):rep(h.MAX_READ_BYTES - 1)
 check(
-  "cap reports total lines",
-  h.cap_read_output(big, 532):sub(h.MAX_READ_BYTES + 1),
-  "\n" .. (h.CAP_READ_TOTAL_FMT):format(h.MAX_READ_BYTES, 532)
+  "tail never splits a codepoint",
+  h.cap_read_tail(utf8_tail, 2):sub(-(h.MAX_READ_BYTES - 1)),
+  ("b"):rep(h.MAX_READ_BYTES - 1)
 )
 
 -- prepare_query
@@ -171,26 +182,34 @@ check("ignores zero window", fire, nil)
 fire = select(1, h.should_remind(0, nil, 100, steps))
 check("ignores nil size", fire, nil)
 
+-- context_gauge carries the room left, in the same reading everywhere
+check(
+  "gauge reports the room left",
+  h.context_gauge(42300, 200000),
+  "context 42300 / 200000 tokens (21% used, ~158k left)"
+)
+check("gauge clamps an overfull window", h.context_gauge(120, 100), "context 120 / 100 tokens (120% used, <1k left)")
+
 -- reminder_text per step (before setup overrides anything)
 check(
   "first step text",
   h.reminder_text(41, 100, 0.4),
-  "context 41 / 100 tokens (41% used): start a note now with important session state, so a later compaction cannot drop it"
+  "context 41 / 100 tokens (41% used, <1k left): start a note now. Notes are this session's log: append the important state so far, and keep appending as you work"
 )
 check(
   "second step text",
   h.reminder_text(61, 100, 0.6),
-  "context 61 / 100 tokens (61% used): update (or start) your notes with important session state, so a compaction cannot drop it"
+  "context 61 / 100 tokens (61% used, <1k left): append the current state of your work to notes, so a later compaction cannot drop it"
 )
 check(
   "top step text",
   h.reminder_text(83, 100, 0.8),
-  "context 83 / 100 tokens (83% used): nearly full, save important session state to notes now, before a compaction drops it"
+  "context 83 / 100 tokens (83% used, <1k left): keep working. Append the current state to notes now so a compaction cannot drop it"
 )
 check(
-  "compact step text",
+  "last step text",
   h.reminder_text(87, 100, 0.85),
-  "context 87 / 100 tokens (87% used): save what matters to notes, then call compact at your next task boundary"
+  "context 87 / 100 tokens (87% used, <1k left): append the current state to notes. The compact tool is there for when a whole task is done, but the remaining window is still usable context"
 )
 
 -- state_from_marker
@@ -205,19 +224,19 @@ check("default steps", table.concat(h.remind_steps(), ","), "0.4,0.6,0.8,0.85")
 h.setup({ remind_steps = { 0.9, 0.5, 0.7 } })
 check("steps sorted", table.concat(h.remind_steps(), ","), "0.5,0.7,0.9")
 check(
-  "last step asks for compact wherever it sits",
+  "last step mentions compact wherever it sits",
   h.reminder_text(91, 100, 0.9),
-  "context 91 / 100 tokens (91% used): save what matters to notes, then call compact at your next task boundary"
+  "context 91 / 100 tokens (91% used, <1k left): append the current state to notes. The compact tool is there for when a whole task is done, but the remaining window is still usable context"
 )
 check(
-  "second-to-last step is nearly full",
+  "second-to-last step keeps working",
   h.reminder_text(71, 100, 0.7),
-  "context 71 / 100 tokens (71% used): nearly full, save important session state to notes now, before a compaction drops it"
+  "context 71 / 100 tokens (71% used, <1k left): keep working. Append the current state to notes now so a compaction cannot drop it"
 )
 check(
   "first step starts a note",
   h.reminder_text(52, 100, 0.5),
-  "context 52 / 100 tokens (52% used): start a note now with important session state, so a later compaction cannot drop it"
+  "context 52 / 100 tokens (52% used, <1k left): start a note now. Notes are this session's log: append the important state so far, and keep appending as you work"
 )
 h.setup({ remind_steps = { 0.5, 0.7 } })
 check("setup needs three steps", table.concat(h.remind_steps(), ","), "0.5,0.7,0.9")
@@ -229,7 +248,7 @@ h.setup("junk")
 check("setup ignores non-table", table.concat(h.remind_steps(), ","), "0.5,0.6,0.7")
 h.setup({ reminder_text = "custom" })
 check("custom reminder text", h.reminder_text(95, 100), "custom")
-check("custom text overrides the compact ask too", h.reminder_text(95, 100, 0.7), "custom")
+check("custom text overrides the last step too", h.reminder_text(95, 100, 0.7), "custom")
 
 -- compact_hint
 check_nil("hint no files", h.compact_hint({}))

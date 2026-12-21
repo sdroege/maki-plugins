@@ -13,9 +13,9 @@ M.MAX_MATCHES_PER_FILE = 10
 M.MAX_SCAN_FILES = 100
 M.MAX_PATH_DEPTH = 8
 M.HINT_LIST_CAP = 50
--- Reminder roles are positional: the first step asks to start notes, the
--- one below the last to save before compaction, the last trades the save
--- ask for the `compact` ask at a task boundary. The minimum of three keeps
+-- Reminder roles are positional: the first step asks to start the log, the
+-- one below the last to append before compaction, the last mentions the
+-- `compact` tool without asking for it. The minimum of three keeps
 -- the roles distinct.
 M.MIN_STEPS = 3
 M.DEFAULT_REMIND_STEPS = { 0.4, 0.6, 0.8, 0.85 }
@@ -32,7 +32,8 @@ M.TOO_BIG_FMT = "note would exceed the %d byte per-file cap: start another note 
 M.REPLACE_GATED_FMT = "note already holds %d bytes: use append to add to it or edit to change part of it, or pass force = true to replace the whole note"
 M.CAP_READ_HINT = "Narrow the range with start_line/stop_line, or read a smaller note"
 M.CAP_READ_FMT = "... (output truncated at %d bytes. " .. M.CAP_READ_HINT .. ")"
-M.CAP_READ_TOTAL_FMT = "... (output truncated at %d bytes, %d lines total. " .. M.CAP_READ_HINT .. ")"
+M.CAP_READ_TAIL_FMT = "... (showing the last %d bytes of the note. " .. M.CAP_READ_HINT .. ")"
+M.CAP_READ_TAIL_TOTAL_FMT = "... (showing the last %d bytes of the note, %d lines total. " .. M.CAP_READ_HINT .. ")"
 M.SCAN_CAPPED_FMT = "... (searched the first %d of %d files. Narrow with a prefix)"
 
 local config = { remind_steps = M.DEFAULT_REMIND_STEPS, reminder_text = nil }
@@ -76,26 +77,37 @@ function M.remind_steps()
   return config.remind_steps
 end
 
+-- The same reading the reminder and context_usage give, so the number always
+-- looks the same however the model heard about it. The room left is part of
+-- the reading: a nudge must not make the session sound closer to the end
+-- than it is.
+function M.context_gauge(context_size, context_window)
+  local pct = math.floor(context_size / context_window * 100 + 0.5)
+  local left = math.max(0, context_window - context_size)
+  local left_text = "<1k"
+  if left >= 500 then
+    left_text = ("~%dk"):format(math.floor(left / 1000 + 0.5))
+  end
+  return ("context %d / %d tokens (%d%% used, %s left)"):format(context_size, context_window, pct, left_text)
+end
+
 function M.reminder_text(context_size, context_window, step)
   if config.reminder_text then
     return config.reminder_text
   end
-  local pct = math.floor(context_size / context_window * 100 + 0.5)
-  -- The same reading the context_usage tool answers with, so the number
-  -- always looks the same however the model heard about it.
-  local gauge = ("context %d / %d tokens (%d%% used)"):format(context_size, context_window, pct)
+  local gauge = M.context_gauge(context_size, context_window)
   local steps = config.remind_steps
   if step == steps[#steps] then
-    return gauge .. ": save what matters to notes, then call compact at your next task boundary"
+    return gauge .. ": append the current state to notes. The compact tool is there for when a whole task is done, but the remaining window is still usable context"
   end
   local top = steps[#steps - 1]
   if step == nil or step == top then
-    return gauge .. ": nearly full, save important session state to notes now, before a compaction drops it"
+    return gauge .. ": keep working. Append the current state to notes now so a compaction cannot drop it"
   end
   if step == steps[1] then
-    return gauge .. ": start a note now with important session state, so a later compaction cannot drop it"
+    return gauge .. ": start a note now. Notes are this session's log: append the important state so far, and keep appending as you work"
   end
-  return gauge .. ": update (or start) your notes with important session state, so a compaction cannot drop it"
+  return gauge .. ": append the current state of your work to notes, so a later compaction cannot drop it"
 end
 
 -- The defer nudge rides a compaction that was just skipped, unlike the step
@@ -192,13 +204,15 @@ function M.read_slice(content, start_line, stop_line, path)
   end
   local body = table.concat(picked, "\n")
   if not explicit then
-    return M.cap_read_output(body, total)
+    return M.cap_read_tail(body, total)
   end
   -- The range header already carries the total, so the cap marker stays as is.
   return M.cap_read_output(path .. " (lines " .. first .. "-" .. last .. " of " .. total .. "):\n" .. body)
 end
 
-function M.cap_read_output(s, total_lines)
+-- Head cut, for an explicit range: the header and the start of the range the
+-- model asked for stay visible.
+function M.cap_read_output(s)
   if #s <= M.MAX_READ_BYTES then
     return s
   end
@@ -211,12 +225,40 @@ function M.cap_read_output(s, total_lines)
     end
     cut = cut - 1
   end
-  -- The total line count tells the model how much is left to request with
-  -- start_line/stop_line.
-  if total_lines then
-    return s:sub(1, cut) .. "\n" .. (M.CAP_READ_TOTAL_FMT):format(M.MAX_READ_BYTES, total_lines)
-  end
   return s:sub(1, cut) .. "\n" .. (M.CAP_READ_FMT):format(M.MAX_READ_BYTES)
+end
+
+-- A note is a log of the session, so an unbounded read shows the newest
+-- state: the last MAX_READ_BYTES. The cut starts at a line boundary so no
+-- partial line shows; a tail holding no newline falls back to a
+-- codepoint-safe byte cut. The total line count tells the model how much is
+-- left to request with start_line/stop_line.
+function M.cap_read_tail(s, total_lines)
+  if #s <= M.MAX_READ_BYTES then
+    return s
+  end
+  local cut = #s - M.MAX_READ_BYTES + 1
+  if s:byte(cut - 1) ~= 10 then
+    local nl = s:find("\n", cut, true)
+    if nl and nl < #s then
+      cut = nl + 1
+    else
+      -- No line boundary inside the tail: advance to the next codepoint
+      -- start so the cut never splits a codepoint.
+      while cut <= #s do
+        local b = s:byte(cut)
+        if b < 0x80 or b >= 0xC0 then
+          break
+        end
+        cut = cut + 1
+      end
+    end
+  end
+  local tail = s:sub(cut)
+  if total_lines then
+    return (M.CAP_READ_TAIL_TOTAL_FMT):format(#tail, total_lines) .. "\n" .. tail
+  end
+  return (M.CAP_READ_TAIL_FMT):format(#tail) .. "\n" .. tail
 end
 
 function M.prepare_query(query)
