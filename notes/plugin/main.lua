@@ -211,7 +211,7 @@ Files live under the session's notes dir and are deleted with the session. `list
 - `append path content`: append verbatim, creating the file and parent dirs. Concurrent appends interleave.
 - `write path content`: create or replace the whole note. If two writes land at once, the last one wins.
 
-`append` is the default way to update a note: it adds to the end without reading first, and the `edit` tool on `<dir>/<name>` covers targeted changes. `write` is the exception: it replaces the whole note, discards everything not in `content`, and an existing note needs `force = true` to be replaced, so use it only for new notes and deliberate rewrites.
+To update a note, use `append` to add to the end without reading it first, or the `edit` tool on `<dir>/<name>` for targeted changes. `write` replaces the whole note and discards everything not in `content`; an existing note needs `force = true` to be replaced, so reserve it for new notes and deliberate rewrites.
 
 Paths are relative with no empty, '.', or '..' components, at most 8 levels deep. '~' is a literal name, never expanded. Limit-like args are clamped, never rejected. Each note is capped at 1 MiB, so start another file when one is full. There is no delete: the user removes notes via the /notes picker. Pass paths back exactly as list/search returned them.]],
 
