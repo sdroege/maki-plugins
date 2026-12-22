@@ -113,12 +113,12 @@ end
 -- The defer nudge rides a compaction that was just skipped, unlike the step
 -- reminders: it announces a pause that ends after one turn, so the model must
 -- save in this response or lose the state.
-function M.defer_text(context_size, context_window)
+function M.defer_text(context_size, usable)
   if config.reminder_text then
     return config.reminder_text
   end
-  local pct = math.floor(context_size / context_window * 100 + 0.5)
-  return ("automatic compaction is paused (%d%% of the window): save any session state you need to keep to notes now, in this turn. Compaction runs automatically after this turn and drops unsaved state"):format(
+  local pct = math.floor(context_size / usable * 100 + 0.5)
+  return ("automatic compaction is paused (%d%% of the usable window): save any session state you need to keep to notes now, in this turn. Compaction runs automatically after this turn and drops unsaved state"):format(
     pct
   )
 end

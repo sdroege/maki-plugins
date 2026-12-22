@@ -366,46 +366,38 @@ Never batch this call with others: the summary swallows their results before you
 
 -- The reminders only catch the steps; this is the number the model can ask
 -- for itself. Scoped to the calling agent: a subagent fills its own window,
--- so it must not gauge its room against the parent's. The API lands with
--- 0.7.5, whose -dev builds also pass; older hosts load the plugin without
--- the tool and its hint.
-local has_context_api = maki.version.gt(maki.version(), "0.7.4")
+-- so it must not gauge its room against the parent's.
+maki.api.register_tool({
+  name = "context_usage",
+  description = [[Report this agent's own context: tokens in use, the window size, and the percent used. A subagent sees its own window. If the room left will not fit the work left, save what matters to notes and call compact.]],
 
-if has_context_api then
-  maki.api.register_tool({
-    name = "context_usage",
-    description = [[Report this agent's own context: tokens in use, the window size, and the percent used. A subagent sees its own window. If the room left will not fit the work left, save what matters to notes and call compact.]],
+  schema = {
+    type = "object",
+    properties = {},
+  },
 
-    schema = {
-      type = "object",
-      properties = {},
-    },
-
-    handler = function(_input, ctx)
-      local usage, err = ctx:context_usage()
-      if not usage then
-        return { llm_output = "error: " .. tostring(err), is_error = true }
-      end
-      local size, window = usage.size, usage.window
-      if type(size) ~= "number" or type(window) ~= "number" or window == 0 then
-        return { llm_output = "error: the host reported no context window", is_error = true }
-      end
-      return helpers.context_gauge(size, window)
-    end,
-  })
-end
+  handler = function(_input, ctx)
+    local usage, err = ctx:context_usage()
+    if not usage then
+      return { llm_output = "error: " .. tostring(err), is_error = true }
+    end
+    local size, window = usage.size, usage.window
+    if type(size) ~= "number" or type(window) ~= "number" or window == 0 then
+      return { llm_output = "error: the host reported no context window", is_error = true }
+    end
+    return helpers.context_gauge(size, window)
+  end,
+})
 
 maki.api.register_prompt_hint({
   slot = "tool_usage",
   content = "- Save session state that must survive compaction to **notes**, appending right after each milestone (a passing test, a design decision, a discovered layout). Notes are a log of the whole session: append rather than rewrite, and usually no cleanup or summarization is needed. Use **memory** only for knowledge useful in future sessions on this project. Read notes back after a compaction before redoing work.",
 })
 
-if has_context_api then
-  maki.api.register_prompt_hint({
-    slot = "tool_usage",
-    content = "- Check **context_usage** when unsure how full the context is. Keep **notes** appended as you go so compaction never loses state; you do not need to compact early, the remaining window is usable context.",
-  })
-end
+maki.api.register_prompt_hint({
+  slot = "tool_usage",
+  content = "- Check **context_usage** when unsure how full the context is. Keep **notes** appended as you go so compaction never loses state; you do not need to compact early, the remaining window is usable context.",
+})
 
 local outstanding = {}
 -- Keyed by task id; a subagent's state dies with the session that opened it.
@@ -443,32 +435,45 @@ local function marker_clear(sid)
   end
 end
 
--- The save turn and the read-back ride `agent.compact.before`, which fires
--- inside the run it steers, so subagents get them too. The summary
+-- The save turn rides `agent.compact.before`, which fires
+-- inside the run it steers, so subagents get it too. The summary
 -- instructions name the note filenames as of the compaction moment. Every
 -- automatic ask offers a defer with a nudge to save; the host refuses it when
 -- the window has no room for the turn and caps it to one per compaction, so
--- the layer keeps no state. The ask after that turn proceeds with the
--- read-back. Manual and overflow compactions only get the read-back. The
--- layer only adds its own fields so other compact.before layers keep theirs.
+-- the layer keeps no state. The layer only adds its own fields so other
+-- compact.before layers keep theirs.
 maki.api.set_slot("agent.compact.before", function(prev, value, ctx)
   local dir = notes_dir(ctx.session_id)
   local paths = dir and list_files(dir, nil)
   local hint = helpers.compact_hint(paths)
-  local read_back = helpers.post_compact_text(paths)
-  -- `instructions` and `continue` are one string each, so layers share them
+  -- `instructions` and `defer` are one string each, so layers share them
   -- by appending: assigning would drop whatever an earlier layer put there.
   if hint then
     value.instructions = value.instructions and (value.instructions .. "\n\n" .. hint) or hint
   end
-  if read_back then
-    value.continue = value.continue and (value.continue .. "\n\n" .. read_back) or read_back
-  end
   if value.reason == "auto" then
-    local nudge = helpers.defer_text(value.context_size, ctx.context_window)
+    local nudge = helpers.defer_text(value.context_size, value.usable)
     value.defer = value.defer and (value.defer .. "\n\n" .. nudge) or nudge
   end
   return prev(value, ctx)
+end)
+
+-- Put the read-back in the replacement transcript, rather than relying on
+-- the summary or a resume message to carry it. The host checks the added
+-- message against the compaction budget like any other result.
+maki.api.set_slot("agent.compact", function(prev, req, ctx)
+  local dir = notes_dir(ctx.session_id)
+  local paths = dir and list_files(dir, nil)
+  local read_back = helpers.post_compact_text(paths)
+  local result = prev(req, ctx)
+  if read_back and #result.messages > 0 then
+    table.insert(result.messages, 1, {
+      role = "user",
+      display_text = "",
+      content = { { type = "text", text = read_back } },
+    })
+  end
+  return result
 end)
 
 maki.api.create_autocmd({ "TurnComplete", "CompactionDone", "SessionEnd" }, {

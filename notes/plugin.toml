@@ -1,8 +1,8 @@
-min_maki_version = "0.7.2"
+min_maki_version = "0.8.0"
 
 # agent, session_read and session_write are the price of the
-# agent.compact.before layer, the notify reminders and the compact
-# request. The plugin reaches nothing but the session's notes dir.
+# agent.compact and agent.compact.before layers, the notify reminders and
+# the compact request. The plugin reaches nothing but the session's notes dir.
 [permissions]
 fs_read = true
 fs_write = true

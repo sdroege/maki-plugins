@@ -2,7 +2,8 @@
 -- keep the TurnComplete reminder quiet across a restart, re-arm only on a
 -- compaction or a drop below a step, and never surface as a note, and the
 -- agent.compact.before layer must defer every automatic ask of a main
--- session with a nudge and offer the notes read-back in the same verdict.
+-- session with a nudge, and the agent.compact layer must offer the notes
+-- read-back in the replacement transcript.
 -- Run: sh tests/run.sh (luajit only; maki's host dialect)
 
 package.path = "lua/?.lua;" .. package.path
@@ -106,16 +107,6 @@ local CTX_USAGE
 local CTX_ERR
 
 local maki = {
-  -- Gate for context_usage: answer as a host new enough to have ctx:context_usage().
-  version = setmetatable({
-    gt = function()
-      return true
-    end,
-  }, {
-    __call = function()
-      return { major = 0, minor = 7, patch = 5 }
-    end,
-  }),
   env = { state_dir = function()
     return STATE.dir
   end },
@@ -210,6 +201,21 @@ end
 local function compact_before(value, ctx)
   local pass_through = function(v) return v end
   return api.slots["agent.compact.before"](pass_through, value, ctx)
+end
+
+local function compact(req, ctx)
+  local result = {
+    messages = { { role = "user" }, { role = "assistant" } },
+    summary = "summary",
+    resume = "resume",
+    mode = "summary",
+  }
+  local prev = function(got_req, got_ctx)
+    check("compact passes the request", got_req, req)
+    check("compact passes the context", got_ctx, ctx)
+    return result
+  end
+  return api.slots["agent.compact"](prev, req, ctx)
 end
 
 local function marker(sid)
@@ -447,9 +453,8 @@ check("legacy marker stays quiet", #notifications, 14)
 turncomplete("S4", 20, 100)
 check_nil("legacy marker cleared below all steps", disk.files[marker("S4")])
 
--- agent.compact.before: an automatic ask defers with a nudge and carries the
--- notes read-back in the same verdict; the once cap and the delivery are the
--- host's. S1 still holds a.md from the marker test above.
+-- agent.compact.before: an automatic ask defers with a nudge. The once cap
+-- and delivery are the host's. S1 still holds a.md from the marker test above.
 restart()
 local main_ctx = { session_id = "S1", context_window = 10000 }
 local noted = #notifications
@@ -460,7 +465,7 @@ check(
   verdict.defer:find("compaction is paused", 1, true) ~= nil and verdict.defer:find("keep working", 1, true) == nil,
   true
 )
-check("nudge names the fill", verdict.defer:find("85% of the window", 1, true) ~= nil, true)
+check("nudge uses the usable budget", verdict.defer:find("94% of the usable window", 1, true) ~= nil, true)
 check(
   "nudge puts the compaction after this turn",
   verdict.defer:find("Compaction runs automatically after this turn", 1, true) ~= nil,
@@ -471,8 +476,7 @@ check(
   verdict.defer:find("in this turn", 1, true) ~= nil and verdict.defer:find("no tool calls", 1, true) == nil,
   true
 )
-check("read-back rides the same verdict", verdict.continue:find("a.md", 1, true) ~= nil, true)
-check("read-back says read first", verdict.continue:find("before doing any work", 1, true) ~= nil, true)
+check_nil("read-back is not a resume steer", verdict.continue)
 check(
   "summary instructions name the notes",
   verdict.instructions
@@ -482,21 +486,19 @@ check(
 )
 check("the layer notifies nobody", #notifications, noted)
 
--- A manual /compact and an overflow recovery are obeyed, only read back.
+-- A manual /compact and an overflow recovery are obeyed without a defer.
 verdict = compact_before({ reason = "manual", context_size = 6000, usable = 9000, request_instructions = "tidy up" }, main_ctx)
 check_nil("manual never defers", verdict.defer)
-check("manual reads back", verdict.continue:find("a.md", 1, true) ~= nil, true)
+check_nil("manual leaves the read-back to the transcript layer", verdict.continue)
 check("manual summary instructions name the notes", verdict.instructions:find("a.md", 1, true) ~= nil, true)
 verdict = compact_before({ reason = "overflow", context_size = 10000, usable = 9000 }, main_ctx)
 check_nil("overflow never defers", verdict.defer)
-check("overflow reads back", verdict.continue:find("a.md", 1, true) ~= nil, true)
+check_nil("overflow leaves the read-back to the transcript layer", verdict.continue)
 
 -- `continue` and `defer` are one string each shared by every compact.before
--- layer, so the layer appends to what an earlier layer wrote instead of
--- replacing it.
+-- layer, so the layer leaves them alone or appends its own nudge.
 verdict = compact_before({ reason = "manual", context_size = 6000, usable = 9000, continue = "an earlier layer spoke" }, main_ctx)
-check("keeps another layer's continue", verdict.continue:find("an earlier layer spoke", 1, true) ~= nil, true)
-check("appends the read-back after it", verdict.continue:find("an earlier layer spoke") < verdict.continue:find("a.md"), true)
+check("keeps another layer's continue", verdict.continue, "an earlier layer spoke")
 verdict = compact_before({ reason = "auto", context_size = 8500, usable = 9000, defer = "an earlier layer spoke" }, main_ctx)
 check("keeps another layer's defer", verdict.defer:find("an earlier layer spoke", 1, true) ~= nil, true)
 check(
@@ -505,23 +507,41 @@ check(
   true
 )
 
--- A subagent gets the same save turn and read-back as the main session.
+-- agent.compact puts the read-back in the replacement transcript. It must not
+-- depend on the summary or on a resumed turn carrying the filenames.
+local compacted = compact({ reason = "manual" }, main_ctx)
+check("compact adds one message", #compacted.messages, 3)
+local injected = compacted.messages[1]
+check("injected message is hidden", injected.display_text, "")
+check("injected message is a user message", injected.role, "user")
+check("injected message names notes", injected.content[1].text:find("a.md", 1, true) ~= nil, true)
+check("injected message asks for read first", injected.content[1].text:find("before doing any work", 1, true) ~= nil, true)
+check("compact preserves the summary", compacted.summary, "summary")
+check("compact preserves the resume", compacted.resume, "resume")
+check("compact preserves the mode", compacted.mode, "summary")
+check("compact keeps the summary after the injected message", compacted.messages[3].role, "assistant")
+
+-- A subagent gets the same save turn and transcript read-back as the main
+-- session, addressed by the session id in the slot context.
 local sub_ctx = { session_id = "S1", task_id = "T7", context_window = 10000 }
 verdict = compact_before({ reason = "auto", context_size = 8500, usable = 9000 }, sub_ctx)
 check("subagent defers too", verdict.defer ~= nil, true)
-check("subagent reads back the session notes", verdict.continue:find("a.md", 1, true) ~= nil, true)
+check_nil("subagent leaves the read-back to the transcript layer", verdict.continue)
+local sub_compacted = compact({ reason = "auto" }, sub_ctx)
+check("subagent reads back the session notes", sub_compacted.messages[1].content[1].text:find("a.md", 1, true) ~= nil, true)
 check("subagent notifies nobody", #notifications, noted)
 
--- The layer is stateless, so every auto ask carries the same offer, and
--- without notes the read-back is simply empty. The host refuses a defer that
+-- The layer is stateless, so every auto ask carries the same offer. Without
+-- notes it does not add a transcript message. The host refuses a defer that
 -- leaves no room for the save turn.
 verdict = compact_before({ reason = "auto", context_size = 9000, usable = 9000 }, main_ctx)
 check("every auto ask defers", verdict.defer ~= nil, true)
 local s2_ctx = { session_id = "S2", context_window = 10000 }
 verdict = compact_before({ reason = "auto", context_size = 8500, usable = 9000 }, s2_ctx)
 check("defers without notes too", verdict.defer ~= nil, true)
-check_nil("no read-back without notes", verdict.continue)
 check_nil("no summary instructions without notes", verdict.instructions)
+local s2_compacted = compact({ reason = "auto" }, s2_ctx)
+check("no notes leaves the messages alone", #s2_compacted.messages, 2)
 
 if failures > 0 then
   print(("\n%d test(s) failed"):format(failures))
