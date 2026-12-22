@@ -459,13 +459,17 @@ restart()
 local main_ctx = { session_id = "S1", context_window = 10000 }
 local noted = #notifications
 local verdict = compact_before({ reason = "auto", context_size = 8500, usable = 9000 }, main_ctx)
-check("auto defers with the save nudge", verdict.defer:find("save any session state", 1, true) ~= nil, true)
+check("auto defers with the save nudge", verdict.defer:find("Save any session state", 1, true) ~= nil, true)
 check(
   "defer nudge says it is a pause, not a step",
   verdict.defer:find("compaction is paused", 1, true) ~= nil and verdict.defer:find("keep working", 1, true) == nil,
   true
 )
-check("nudge uses the usable budget", verdict.defer:find("94% of the usable window", 1, true) ~= nil, true)
+check(
+  "nudge names the room left",
+  verdict.defer:find("~1k", 1, true) ~= nil and verdict.defer:find("keep your reasoning brief and this save short", 1, true) ~= nil,
+  true
+)
 check(
   "nudge puts the compaction after this turn",
   verdict.defer:find("Compaction runs automatically after this turn", 1, true) ~= nil,

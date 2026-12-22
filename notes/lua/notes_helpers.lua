@@ -81,14 +81,17 @@ end
 -- looks the same however the model heard about it. The room left is part of
 -- the reading: a nudge must not make the session sound closer to the end
 -- than it is.
+local function room_text(left)
+  if left < 500 then
+    return "<1k"
+  end
+  return ("~%dk"):format(math.floor(left / 1000 + 0.5))
+end
+
 function M.context_gauge(context_size, context_window)
   local pct = math.floor(context_size / context_window * 100 + 0.5)
   local left = math.max(0, context_window - context_size)
-  local left_text = "<1k"
-  if left >= 500 then
-    left_text = ("~%dk"):format(math.floor(left / 1000 + 0.5))
-  end
-  return ("context %d / %d tokens (%d%% used, %s left)"):format(context_size, context_window, pct, left_text)
+  return ("context %d / %d tokens (%d%% used, %s left)"):format(context_size, context_window, pct, room_text(left))
 end
 
 function M.reminder_text(context_size, context_window, step)
@@ -112,14 +115,17 @@ end
 
 -- The defer nudge rides a compaction that was just skipped, unlike the step
 -- reminders: it announces a pause that ends after one turn, so the model must
--- save in this response or lose the state.
+-- save in this response or lose the state. The room left is part of it. The
+-- save turn can only output what the window still holds, and reasoning counts
+-- against that too, so the nudge names the room and asks for brief reasoning
+-- and a short save.
 function M.defer_text(context_size, usable)
   if config.reminder_text then
     return config.reminder_text
   end
-  local pct = math.floor(context_size / usable * 100 + 0.5)
-  return ("automatic compaction is paused (%d%% of the usable window): save any session state you need to keep to notes now, in this turn. Compaction runs automatically after this turn and drops unsaved state"):format(
-    pct
+  local left = math.max(0, usable - context_size)
+  return ("automatic compaction is paused: only %s of room is left in the window, so keep your reasoning brief and this save short. Save any session state you need to keep to notes now, in this turn. Compaction runs automatically after this turn and drops unsaved state"):format(
+    room_text(left)
   )
 end
 
