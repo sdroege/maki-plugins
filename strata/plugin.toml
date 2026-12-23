@@ -1,5 +1,0 @@
-min_maki_version = "0.6.0"
-
-[permissions]
-net = true
-net_hosts = ["127.0.0.1:8080"]
