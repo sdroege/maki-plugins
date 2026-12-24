@@ -65,19 +65,18 @@ the rate now and agree with the row). GreenPT and Regolo quote EUR, and those
 list prices live in the config repo's eur_prices.json - the only source of
 those numbers. The config's dollar fields for them are generated: fx_sync.py
 converts the EUR list at the ECB daily reference rate at every boot, and the
-gateway serves the synced figures over `/model/info` (1.0704 = ECB
-2026-12-16 at the 2026-12-17 audit). The config also carries a pinned
+gateway serves the synced figures over `/model/info` (1.0678 = ECB
+2026-12-23 at the 2026-12-24 audit). The config also carries a pinned
 generated figure as a fallback for a boot without the feed, named in its
 header (FX_FALLBACK_USD, 1.0975 = ECB 2026-11-26), so it trails the served
 rate between their re-pins. Before 2026-11-26 the co-op instead converted at
 a fixed policy rate, FX 1.16, and a header that still said so sat over
 numbers the boot sync had already moved. So greenpt/* and regolo/* rows sit
 a little above the EUR figure on the provider's own page (the EUR list for
-greenpt/glm-5.3 is 1.10/4.40/0.275, and the row says 1.17744/4.70976/0.29436,
-the served ECB rate times the list, restated when it moves: 1.0733 went to
-1.0704 at the 2026-12-17 audit, after the gateway had served it since
-2026-12-16) and track the ECB rate with some lag - the row pin being
-whatever `/model/info` serves on audit day.
+greenpt/glm-5.3 is 1.10/4.40/0.275, and the row says 1.17458/4.69832/0.293645,
+the served ECB rate times the list, restated when it moves: 1.0704 went to
+1.0678 at the 2026-12-24 audit) and track the ECB rate with some lag - the
+row pin being whatever `/model/info` serves on audit day.
 Copying a provider's EUR numerals into a row under-states co-op spend by the
 FX gap, which is the same mistake the co-op's own config header warns its
 operators against. Tinfoil quotes dollars, so tinfoil/* rows match its list
