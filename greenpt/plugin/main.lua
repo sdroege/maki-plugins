@@ -138,6 +138,19 @@ local MODELS = {
     thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   },
   {
+    -- Added 2026-12-24, the day GreenPT announced it. EU only, vision and a
+    -- 128k output cap; /reasoning says it cannot be turned off ("none" maps to
+    -- low), so the ladder is glm-5.3's and off is best-effort here too.
+    prefixes = { "glm-5.4" },
+    tier = "strong",
+    context_window = 1000000,
+    max_output_tokens = 128000,
+    supports_thinking = true,
+    supports_vision = true,
+    pricing = { input = 1.20, output = 3.95, cache_write = 0.0, cache_read = 0.2 },
+    thinking_fields = efforts("off", "minimal", "low", "medium", "high", "xhigh", "max"),
+  },
+  {
     -- Added 2026-11-05. GreenPT moved the kimi-k3 id out of the recommended
     -- catalogue on 2026-11-14 in favour of it, then cut its list on
     -- 2026-12-15 (from 3.30/0.825/16.50).
